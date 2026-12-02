@@ -231,6 +231,12 @@ Leverage has no slot of its own: the docs give it only inside META as `$F33`
 ("$F33 = Leverage (int)"). `Order#lev` is a getter over it (an explicit `lev`
 input wins); it is not in `fields`, so `serialize()`/`toJS()` never carry it.
 
+Self-match protection has no slot either: rest-auth-submit-order takes it only
+in the request `meta` object (`meta: {protect_selfmatch: 1}`).
+`Order#protectSelfMatch` is a getter/setter over META `protect_selfmatch` (the
+setter writes `1` into a copy of META or drops the key); it is not in `fields`,
+so it travels inside `meta` only.
+
 ### `FundingOffer` (`src/funding-offer.ts`)
 
 Matches docs.bitfinex.com/reference/rest-auth-funding-offers: `id:0,

@@ -806,3 +806,147 @@ describe('Order: lev from META.$F33', () => {
     assert.strictEqual(explicit.toNewOrderPacket().lev, 5)
   })
 })
+
+/**
+ * G22: self-match protection is a new-order META flag --
+ * docs.bitfinex.com/reference/rest-auth-submit-order: "meta:
+ * {protect_selfmatch: 1}", which cancels the submitted order if it would match
+ * one of the account's own standing orders. Like `lev`, it has no wire slot, so
+ * `protectSelfMatch` is a getter/setter over META and rides inside `meta` only.
+ */
+describe('Order: protectSelfMatch over META.protect_selfmatch', () => {
+  const base = { symbol: 'tBTCUSD', amount: 1, type: 'EXCHANGE LIMIT', price: 1 }
+  const metaRow = (meta: unknown): unknown[] => {
+    const r = wireOrderRow(0, 0)
+    r[31] = meta
+    return r
+  }
+
+  test('a constructor input reaches the new-order packet as meta.protect_selfmatch: 1', () => {
+    const o = new Order({ ...base, protectSelfMatch: true })
+    assert.strictEqual(o.protectSelfMatch, true)
+    assert.deepStrictEqual(o.toNewOrderPacket().meta, { protect_selfmatch: 1 })
+  })
+
+  test('the input merges into caller META without mutating it, in either key order', () => {
+    const meta = { make_visible: 1 }
+    const after = new Order({ ...base, meta, protectSelfMatch: true })
+    const before = new Order({ ...base, protectSelfMatch: true, meta })
+    for (const o of [after, before]) {
+      assert.deepStrictEqual(o.toNewOrderPacket().meta, { make_visible: 1, protect_selfmatch: 1 })
+    }
+    assert.deepStrictEqual(meta, { make_visible: 1 })
+  })
+
+  test('aff_code still joins the packet META alongside it', () => {
+    const o = new Order({ ...base, protectSelfMatch: true, affiliateCode: 'abc' })
+    assert.deepStrictEqual(o.toNewOrderPacket().meta, { protect_selfmatch: 1, aff_code: 'abc' })
+  })
+
+  test('assignment toggles it; turning it off drops only that key', () => {
+    const o = new Order({ ...base, meta: { make_visible: 1 } })
+    assert.strictEqual(o.protectSelfMatch, false)
+    o.protectSelfMatch = true
+    assert.deepStrictEqual(o.meta, { make_visible: 1, protect_selfmatch: 1 })
+    o.protectSelfMatch = false
+    assert.deepStrictEqual(o.meta, { make_visible: 1 })
+    assert.strictEqual(o.protectSelfMatch, false)
+  })
+
+  test('a falsy input on an order with no META leaves META absent', () => {
+    for (const v of [false, 0, null, undefined]) {
+      const o = new Order({ ...base, protectSelfMatch: v })
+      assert.strictEqual(o.meta, undefined)
+      assert.strictEqual(o.protectSelfMatch, false)
+      assert.deepStrictEqual(o.toNewOrderPacket().meta, {})
+    }
+  })
+
+  test('an explicit false input wins over META that carries the flag', () => {
+    const o = new Order({ ...base, meta: { protect_selfmatch: 1 }, protectSelfMatch: false })
+    assert.strictEqual(o.protectSelfMatch, false)
+    assert.deepStrictEqual(o.toNewOrderPacket().meta, {})
+  })
+
+  test('a null or undefined input keeps a META flag; false clears it', () => {
+    for (const v of [undefined, null]) {
+      const o = new Order({ ...base, meta: { protect_selfmatch: 1 }, protectSelfMatch: v })
+      assert.strictEqual(o.protectSelfMatch, true)
+      assert.deepStrictEqual(o.toNewOrderPacket().meta, { protect_selfmatch: 1 })
+    }
+    const cleared = new Order({ ...base, meta: { protect_selfmatch: 1 }, protectSelfMatch: false })
+    assert.strictEqual(cleared.protectSelfMatch, false)
+  })
+
+  test('assigning null or undefined changes nothing; false and 0 turn it off', () => {
+    const o = new Order({ ...base, protectSelfMatch: true })
+    for (const v of [null, undefined]) {
+      o.protectSelfMatch = v
+      assert.strictEqual(o.protectSelfMatch, true)
+    }
+    o.protectSelfMatch = 0
+    assert.strictEqual(o.protectSelfMatch, false)
+    o.protectSelfMatch = true
+    o.protectSelfMatch = false
+    assert.strictEqual(o.protectSelfMatch, false)
+  })
+
+  test('a JSON-string META reaches the packet as an object, not spread characters', () => {
+    const o = new Order(metaRow('{"protect_selfmatch":1,"$F33":3}'))
+    const packet = o.toNewOrderPacket()
+    assert.deepStrictEqual(packet.meta, { protect_selfmatch: 1, $F33: 3 })
+    assert.strictEqual(Object.hasOwn(packet, 'lev'), false)
+    assert.deepStrictEqual(new Order(metaRow('not json')).toNewOrderPacket().meta, {})
+  })
+
+  test('numeric 1 enables it, as the docs give it', () => {
+    assert.deepStrictEqual(new Order({ ...base, protectSelfMatch: 1 }).meta, { protect_selfmatch: 1 })
+  })
+
+  test('a wire or decoded order reads it from META, object or JSON string', () => {
+    assert.strictEqual(new Order(metaRow({ protect_selfmatch: 1 })).protectSelfMatch, true)
+    assert.strictEqual(new Order(Order.unserialize(metaRow({ protect_selfmatch: 1 }))).protectSelfMatch, true)
+    assert.strictEqual(new Order(metaRow('{"protect_selfmatch":1}')).protectSelfMatch, true)
+  })
+
+  test('no META, META without it, a zero, or unparseable META reads false', () => {
+    assert.strictEqual(new Order(wireOrderRow(0, 0)).protectSelfMatch, false)
+    assert.strictEqual(new Order(metaRow({ $F33: 3 })).protectSelfMatch, false)
+    assert.strictEqual(new Order(metaRow({ protect_selfmatch: 0 })).protectSelfMatch, false)
+    assert.strictEqual(new Order(metaRow({ protect_selfmatch: 'x' })).protectSelfMatch, false)
+    assert.strictEqual(new Order(metaRow('not json')).protectSelfMatch, false)
+    assert.strictEqual(new Order(metaRow([1])).protectSelfMatch, false)
+  })
+
+  test('setting it on a JSON-string META produces an object META', () => {
+    const o = new Order(metaRow('{"$F33":3}'))
+    o.protectSelfMatch = true
+    assert.deepStrictEqual(o.meta, { $F33: 3, protect_selfmatch: 1 })
+    assert.strictEqual(o.lev, 3)
+  })
+
+  test('it is not a wire field: serialize()/toJS() carry it only inside meta', () => {
+    const o = new Order(metaRow({ protect_selfmatch: 1 }))
+    assert.deepStrictEqual(o.serialize(), metaRow({ protect_selfmatch: 1 }))
+    const js = o.toJS() as Record<string, unknown>
+    assert.strictEqual(Object.hasOwn(js, 'protectSelfMatch'), false)
+    assert.deepStrictEqual(js.meta, { protect_selfmatch: 1 })
+  })
+
+  test('copying an Order or rebuilding from toJS() keeps it', () => {
+    const src = new Order({ ...base, protectSelfMatch: true })
+    assert.strictEqual(new Order(src).protectSelfMatch, true)
+    assert.strictEqual(new Order(src.toJS()).protectSelfMatch, true)
+  })
+
+  test('a WS update carrying a new META refreshes it', () => {
+    const o = new Order(metaRow({ protect_selfmatch: 1 }))
+    ;(o as any)._onWSOrderUpdate(metaRow({}))
+    assert.strictEqual(o.protectSelfMatch, false)
+  })
+
+  test('the static helper reads META directly', () => {
+    assert.strictEqual(Order.protectSelfMatchFromMeta({ protect_selfmatch: true }), true)
+    assert.strictEqual(Order.protectSelfMatchFromMeta(null), false)
+  })
+})
