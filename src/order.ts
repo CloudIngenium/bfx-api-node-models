@@ -289,7 +289,7 @@ export class Order extends Model {
       amount: this.amount, type: this.type, price: this.price,
       notify: this.notify, flags: this.flags
     }
-    if (!Number.isNaN(+(this._levInput as number))) prev.lev = +(this._levInput as number)
+    if (isNum(this._levInput)) prev.lev = +(this._levInput as number)
     return prev
   }
 

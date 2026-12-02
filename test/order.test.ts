@@ -613,6 +613,15 @@ describe('Order: rendering and statics', () => {
     assert.strictEqual(
       Object.hasOwn(new Order({ symbol: 'tBTCUSD' }).toPreview(), 'lev'), false)
   })
+
+  test('toPreview omits a null lev like the packet does, never 0', () => {
+    const o = new Order({ symbol: 'tBTCUSD', amount: 1, type: 'LIMIT', price: 1, lev: 5 })
+    o.lev = null
+    assert.strictEqual(Object.hasOwn(o.toPreview(), 'lev'), false)
+    assert.strictEqual(Object.hasOwn(o.toNewOrderPacket(), 'lev'), false)
+    assert.strictEqual(
+      Object.hasOwn(new Order({ symbol: 'tBTCUSD', lev: null }).toPreview(), 'lev'), false)
+  })
 })
 
 /**
