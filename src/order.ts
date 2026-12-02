@@ -117,6 +117,11 @@ export class Order extends Model {
     // Own property only: copying another Order must not turn its META-derived
     // lev into an explicit input (its `_levInput` is already copied above).
     if (Object.hasOwn(d, 'lev')) this.lev = d.lev as number
+    // Re-applied after super(): Object.assign there may have run the setter
+    // before `meta` was assigned, and `meta` then overwrote it.
+    if (Object.hasOwn(d, 'protectSelfMatch')) {
+      this.protectSelfMatch = d.protectSelfMatch as boolean
+    }
     this.affiliateCode = d.affiliateCode as string
     this._apiInterface = apiInterface
 
@@ -152,13 +157,56 @@ export class Order extends Model {
   }
 
   static levFromMeta (meta: unknown): number | null {
+    const m = Order.parseMeta(meta)
+    if (m === null) return null
+    const v = m.$F33
+    return isNum(v) ? +(v as number) : null
+  }
+
+  /**
+   * Self-match protection: whether META carries `protect_selfmatch`.
+   *
+   * Bitfinex takes it in the new-order `meta` object ("meta:
+   * {protect_selfmatch: 1}", rest-auth-submit-order): the exchange cancels
+   * the submitted order rather than let it match one of the account's own
+   * standing orders. It lives only in META, so this is a getter/setter over
+   * it, not a wire field: serialize()/toJS() carry it inside `meta` and
+   * nowhere else, and toNewOrderPacket() sends it through `meta` unchanged.
+   *
+   * Setting it truthy writes `protect_selfmatch: 1` into a copy of META (the
+   * caller's object is never mutated); setting it falsy removes the key.
+   * A constructor input `protectSelfMatch` is applied after `meta`, so it wins.
+   */
+  get protectSelfMatch (): boolean {
+    return Order.protectSelfMatchFromMeta(this.meta)
+  }
+
+  set protectSelfMatch (v: boolean | number | null | undefined) {
+    const on = v === true || (isNum(v) && +(v as number) !== 0)
+    const current = Order.parseMeta(this.meta)
+    if (on) {
+      this.meta = { ...(current || {}), protect_selfmatch: 1 }
+    } else if (current !== null && Object.hasOwn(current, 'protect_selfmatch')) {
+      const { protect_selfmatch: _dropped, ...rest } = current
+      this.meta = rest
+    }
+  }
+
+  static protectSelfMatchFromMeta (meta: unknown): boolean {
+    const m = Order.parseMeta(meta)
+    if (m === null) return false
+    const v = m.protect_selfmatch
+    return v === true || (isNum(v) && +(v as number) !== 0)
+  }
+
+  /** META as an object: the wire value is an object or a JSON string. */
+  static parseMeta (meta: unknown): Record<string, unknown> | null {
     let m = meta
     if (typeof m === 'string') {
       try { m = JSON.parse(m) } catch { return null }
     }
-    if (m === null || typeof m !== 'object') return null
-    const v = (m as Record<string, unknown>).$F33
-    return isNum(v) ? +(v as number) : null
+    if (m === null || typeof m !== 'object' || Array.isArray(m)) return null
+    return m as Record<string, unknown>
   }
 
   static unserialize (data: unknown): Record<string, unknown> | Record<string, unknown>[] {
