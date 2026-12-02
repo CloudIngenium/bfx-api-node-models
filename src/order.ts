@@ -118,8 +118,9 @@ export class Order extends Model {
     // lev into an explicit input (its `_levInput` is already copied above).
     if (Object.hasOwn(d, 'lev')) this.lev = d.lev as number
     // Re-applied after super(): Object.assign there may have run the setter
-    // before `meta` was assigned, and `meta` then overwrote it.
-    if (Object.hasOwn(d, 'protectSelfMatch')) {
+    // before `meta` was assigned, and `meta` then overwrote it. A null or
+    // undefined input is "not given": it never clears a META flag.
+    if (d.protectSelfMatch != null) {
       this.protectSelfMatch = d.protectSelfMatch as boolean
     }
     this.affiliateCode = d.affiliateCode as string
@@ -145,7 +146,8 @@ export class Order extends Model {
    * was placed with ("$F33 = Leverage (int)", rest-auth-retrieve-orders /
    * ws-auth-orders). It is not a wire field: serialize()/toJS() never carry
    * it, and a META-derived value is never re-sent as a `lev` input by
-   * toNewOrderPacket()/toPreview() (META itself still rides as before).
+   * toNewOrderPacket()/toPreview() (META itself still rides in the packet's
+   * `meta`).
    */
   get lev (): number | null {
     if (isNum(this._levInput)) return +(this._levInput as number)
@@ -171,17 +173,21 @@ export class Order extends Model {
    * the submitted order rather than let it match one of the account's own
    * standing orders. It lives only in META, so this is a getter/setter over
    * it, not a wire field: serialize()/toJS() carry it inside `meta` and
-   * nowhere else, and toNewOrderPacket() sends it through `meta` unchanged.
+   * nowhere else, and toNewOrderPacket() sends it through the packet's `meta`
+   * object (META parsed from a JSON string when it arrives as one).
    *
    * Setting it truthy writes `protect_selfmatch: 1` into a copy of META (the
-   * caller's object is never mutated); setting it falsy removes the key.
-   * A constructor input `protectSelfMatch` is applied after `meta`, so it wins.
+   * caller's object is never mutated); setting it false or 0 removes the key;
+   * setting it null or undefined changes nothing. A constructor input
+   * `protectSelfMatch` other than null/undefined is applied after `meta`, so
+   * it wins.
    */
   get protectSelfMatch (): boolean {
     return Order.protectSelfMatchFromMeta(this.meta)
   }
 
   set protectSelfMatch (v: boolean | number | null | undefined) {
+    if (v === null || v === undefined) return
     const on = v === true || (isNum(v) && +(v as number) !== 0)
     const current = Order.parseMeta(this.meta)
     if (on) {
@@ -424,7 +430,9 @@ export class Order extends Model {
   }
 
   toNewOrderPacket (): Record<string, unknown> {
-    const meta = { ...(this.meta || {}) }
+    // META may be a JSON string (the wire form); spreading one would copy its
+    // characters, so it is parsed first. Unparseable META sends as {}.
+    const meta = { ...(Order.parseMeta(this.meta) || {}) }
 
     if (typeof this.affiliateCode === 'string' && this.affiliateCode.length > 0) {
       (meta as Record<string, unknown>).aff_code = this.affiliateCode

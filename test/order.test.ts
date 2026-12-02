@@ -868,6 +868,37 @@ describe('Order: protectSelfMatch over META.protect_selfmatch', () => {
     assert.deepStrictEqual(o.toNewOrderPacket().meta, {})
   })
 
+  test('a null or undefined input keeps a META flag; false clears it', () => {
+    for (const v of [undefined, null]) {
+      const o = new Order({ ...base, meta: { protect_selfmatch: 1 }, protectSelfMatch: v })
+      assert.strictEqual(o.protectSelfMatch, true)
+      assert.deepStrictEqual(o.toNewOrderPacket().meta, { protect_selfmatch: 1 })
+    }
+    const cleared = new Order({ ...base, meta: { protect_selfmatch: 1 }, protectSelfMatch: false })
+    assert.strictEqual(cleared.protectSelfMatch, false)
+  })
+
+  test('assigning null or undefined changes nothing; false and 0 turn it off', () => {
+    const o = new Order({ ...base, protectSelfMatch: true })
+    for (const v of [null, undefined]) {
+      o.protectSelfMatch = v
+      assert.strictEqual(o.protectSelfMatch, true)
+    }
+    o.protectSelfMatch = 0
+    assert.strictEqual(o.protectSelfMatch, false)
+    o.protectSelfMatch = true
+    o.protectSelfMatch = false
+    assert.strictEqual(o.protectSelfMatch, false)
+  })
+
+  test('a JSON-string META reaches the packet as an object, not spread characters', () => {
+    const o = new Order(metaRow('{"protect_selfmatch":1,"$F33":3}'))
+    const packet = o.toNewOrderPacket()
+    assert.deepStrictEqual(packet.meta, { protect_selfmatch: 1, $F33: 3 })
+    assert.strictEqual(Object.hasOwn(packet, 'lev'), false)
+    assert.deepStrictEqual(new Order(metaRow('not json')).toNewOrderPacket().meta, {})
+  })
+
   test('numeric 1 enables it, as the docs give it', () => {
     assert.deepStrictEqual(new Order({ ...base, protectSelfMatch: 1 }).meta, { protect_selfmatch: 1 })
   })
