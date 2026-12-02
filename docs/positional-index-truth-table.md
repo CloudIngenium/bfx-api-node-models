@@ -227,6 +227,10 @@ amountOrig:7, type:8, typePrev:9, mtsTIF:10, flags:12, status:13, price:16,
 priceAvg:17, priceTrailing:18, priceAuxLimit:19, notify:23, hidden:24,
 placedId:25, routing:28, meta:31`. No gap found.
 
+Leverage has no slot of its own: the docs give it only inside META as `$F33`
+("$F33 = Leverage (int)"). `Order#lev` is a getter over it (an explicit `lev`
+input wins); it is not in `fields`, so `serialize()`/`toJS()` never carry it.
+
 ### `FundingOffer` (`src/funding-offer.ts`)
 
 Matches docs.bitfinex.com/reference/rest-auth-funding-offers: `id:0,

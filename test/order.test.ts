@@ -720,3 +720,80 @@ describe('Order: null and wire zeros in the new-order packet', () => {
     assert.notStrictEqual(sent!.cid, 0)
   })
 })
+
+/**
+ * G16: the leverage a derivatives order was placed with comes back only inside
+ * META (index 31) as `$F33` -- docs.bitfinex.com/reference/rest-auth-retrieve-orders
+ * and /ws-auth-orders: "$F33 = Leverage (int)". There is no standalone wire
+ * field, so `lev` is derived from it and never written back into the array.
+ */
+describe('Order: lev from META.$F33', () => {
+  const derivRow = (meta: unknown): unknown[] => {
+    const r = wireOrderRow(0, 0)
+    r[3] = 'tBTCF0:USTF0'; r[8] = 'LIMIT'; r[31] = meta
+    return r
+  }
+
+  test('a wire order with META.$F33 exposes it as lev', () => {
+    assert.strictEqual(new Order(derivRow({ $F33: 3 })).lev, 3)
+  })
+
+  test('an object built from unserialize() exposes the same lev', () => {
+    assert.strictEqual(new Order(Order.unserialize(derivRow({ $F33: 10 }))).lev, 10)
+  })
+
+  test('META sent as a JSON string is read too', () => {
+    assert.strictEqual(new Order(derivRow('{"$F33":5}')).lev, 5)
+  })
+
+  test('no META, META without $F33, or a non-numeric $F33 gives null', () => {
+    assert.strictEqual(new Order(wireOrderRow(0, 0)).lev, null)
+    assert.strictEqual(new Order(derivRow({ $F7: 1 })).lev, null)
+    assert.strictEqual(new Order(derivRow({ $F33: null })).lev, null)
+    assert.strictEqual(new Order(derivRow({ $F33: 'x' })).lev, null)
+    assert.strictEqual(new Order(derivRow('not json')).lev, null)
+    assert.strictEqual(new Order({ symbol: 'tBTCUSD' }).lev, null)
+  })
+
+  test('a WS update carrying a new META refreshes lev', () => {
+    const o = new Order(derivRow({ $F33: 3 }))
+    ;(o as any)._onWSOrderUpdate(derivRow({ $F33: 7 }))
+    assert.strictEqual(o.lev, 7)
+  })
+
+  test('serialize() and toJS() are unchanged: lev is not a wire field', () => {
+    const row = wireOrderRow(0, 0)
+    const without = new Order(row)
+    assert.deepStrictEqual(without.serialize(), row)
+    assert.strictEqual(Object.hasOwn(without.toJS() as object, 'lev'), false)
+
+    const withLev = new Order(derivRow({ $F33: 3 }))
+    assert.deepStrictEqual(withLev.serialize(), derivRow({ $F33: 3 }))
+    assert.strictEqual(Object.hasOwn(withLev.toJS() as object, 'lev'), false)
+  })
+
+  test('an explicit input lev still wins and still reaches the packet', () => {
+    const o = new Order({ symbol: 'tBTCF0:USTF0', amount: 1, type: 'LIMIT', price: 1, lev: 5, meta: { $F33: 3 } })
+    assert.strictEqual(o.lev, 5)
+    assert.strictEqual(o.toNewOrderPacket().lev, 5)
+    assert.strictEqual(o.toPreview().lev, 5)
+    o.lev = 8
+    assert.strictEqual(o.toNewOrderPacket().lev, 8)
+  })
+
+  test('a lev derived from META does not add a lev input to the packet or preview', () => {
+    const o = new Order(derivRow({ $F33: 3 }))
+    assert.strictEqual(Object.hasOwn(o.toNewOrderPacket(), 'lev'), false)
+    assert.strictEqual(Object.hasOwn(o.toPreview(), 'lev'), false)
+    // META itself still rides along unchanged, as before.
+    assert.deepStrictEqual(o.toNewOrderPacket().meta, { $F33: 3 })
+  })
+
+  test('copying an Order keeps an explicit lev and does not promote a derived one', () => {
+    const derived = new Order(new Order(derivRow({ $F33: 3 })))
+    assert.strictEqual(derived.lev, 3)
+    assert.strictEqual(Object.hasOwn(derived.toNewOrderPacket(), 'lev'), false)
+    const explicit = new Order(new Order({ symbol: 'tBTCF0:USTF0', amount: 1, type: 'LIMIT', price: 1, lev: 5 }))
+    assert.strictEqual(explicit.toNewOrderPacket().lev, 5)
+  })
+})

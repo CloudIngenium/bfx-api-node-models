@@ -84,7 +84,8 @@ export class Order extends Model {
   placedId!: number
   routing!: string
   meta!: Record<string, unknown>
-  lev!: number
+  /** Leverage the caller asked for (`lev` input of a new derivatives order). */
+  _levInput!: number | null | undefined
   affiliateCode!: string
   tif!: string
   cidOCO!: number
@@ -113,7 +114,9 @@ export class Order extends Model {
       this.setOCO(d.oco as boolean, d.priceAuxLimit as number, d.cidOCO as number)
     }
 
-    this.lev = d.lev as number
+    // Own property only: copying another Order must not turn its META-derived
+    // lev into an explicit input (its `_levInput` is already copied above).
+    if (Object.hasOwn(d, 'lev')) this.lev = d.lev as number
     this.affiliateCode = d.affiliateCode as string
     this._apiInterface = apiInterface
 
@@ -126,6 +129,36 @@ export class Order extends Model {
     }
 
     this._lastAmount = this.amount
+  }
+
+  /**
+   * Leverage of a derivatives order, or null.
+   *
+   * An explicit `lev` input (constructor data or assignment) wins, so a new
+   * order keeps sending exactly what the caller set. Otherwise it is read from
+   * META (wire index 31) `$F33`, where Bitfinex reports the leverage an order
+   * was placed with ("$F33 = Leverage (int)", rest-auth-retrieve-orders /
+   * ws-auth-orders). It is not a wire field: serialize()/toJS() never carry
+   * it, and a META-derived value is never re-sent as a `lev` input by
+   * toNewOrderPacket()/toPreview() (META itself still rides as before).
+   */
+  get lev (): number | null {
+    if (isNum(this._levInput)) return +(this._levInput as number)
+    return Order.levFromMeta(this.meta)
+  }
+
+  set lev (v: number | null | undefined) {
+    this._levInput = v
+  }
+
+  static levFromMeta (meta: unknown): number | null {
+    let m = meta
+    if (typeof m === 'string') {
+      try { m = JSON.parse(m) } catch { return null }
+    }
+    if (m === null || typeof m !== 'object') return null
+    const v = (m as Record<string, unknown>).$F33
+    return isNum(v) ? +(v as number) : null
   }
 
   static unserialize (data: unknown): Record<string, unknown> | Record<string, unknown>[] {
@@ -256,7 +289,7 @@ export class Order extends Model {
       amount: this.amount, type: this.type, price: this.price,
       notify: this.notify, flags: this.flags
     }
-    if (!Number.isNaN(+this.lev)) prev.lev = +this.lev
+    if (!Number.isNaN(+(this._levInput as number))) prev.lev = +(this._levInput as number)
     return prev
   }
 
@@ -361,7 +394,7 @@ export class Order extends Model {
     }
 
     if (isNum(this.price)) data.price = preparePrice(+this.price)
-    if (isNum(this.lev)) data.lev = +this.lev
+    if (isNum(this._levInput)) data.lev = +(this._levInput as number)
     // A decoded wire order carries 0 in PRICE_TRAILING / PRICE_AUX_LIMIT when
     // the type does not use them; 0 is never a valid trailing distance or aux
     // price, so it is treated as unset rather than re-sent as "0.0000".
