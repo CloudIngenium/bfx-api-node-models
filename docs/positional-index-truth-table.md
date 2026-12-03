@@ -330,8 +330,9 @@ currencyName:2, mtsStarted:5, mtsUpdated:6, status:9, amount:12, fees:13,
 destinationAddress:16, paymentId:17, transactionId:20, note:21`. Slots 3-4,
 7-8, 10-11, 14-15 and 18-19 are the doc's `[ . . . ]` placeholders.
 `paymentId` (PAYMENT_ID, "if relevant") was **added 2026-12-03** (G33) and is
-nullable; `note` (WITHDRAW_TRANSACTION_NOTE, optional, `null` in both doc
-examples) validates as nullable since the same change. `amount` and `fees`
+nullable; `note` (WITHDRAW_TRANSACTION_NOTE, optional: a string in the doc's
+withdrawal example, `null` in its deposit example) validates as nullable since
+the same change. `amount` and `fees`
 stay plain JS numbers, signed (the doc types them String and quotes them in
 its example; this library has always decoded them as numbers). Movement rows are
 authenticated, so the tests use rows shaped per the docs page, not a recording.
@@ -369,8 +370,10 @@ Every "1 if true" int is a bool field, so `null` decodes to `false`.
 | 54 | IS_MERCHANT_ENTERPRISE | `isMerchantEnterprise` (bool) |
 
 Placeholders: 6, 11, 13, 20, 24-25, 27, 33-37, 40-41, 43, 45-46, 48, 52. The
-doc's field table and its example response agree on every slot; the example
-predates IS_SECURITIES_AIFC (32), HIGH_NET_WORTH (42) and
-PERMITTED_BENEFICIARY (53) and shows a placeholder there. BfxPingPongBot's
-paper-account guard reads PPT_ENABLED at 21 against the live exchange
-(`lib/security/testAccountGuard.ts`), which confirms that slot on the wire.
+doc's field table and its 55-element example response agree on every slot
+except IS_SECURITIES_AIFC (32), HIGH_NET_WORTH (42) and PERMITTED_BENEFICIARY
+(53): the table names them, the example labels them PLACEHOLDER (value
+`null`). Those three rest on the table alone. BfxPingPongBot's paper-account
+guard (`lib/security/testAccountGuard.ts`) reads PPT_ENABLED at 21, but it took
+that index from the same doc page: it is not a wire recording. No slot here
+has been checked against a live response.
