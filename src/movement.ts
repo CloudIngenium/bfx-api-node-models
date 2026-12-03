@@ -3,6 +3,7 @@ import { dateValidator } from './validators/date.js'
 import { amountValidator } from './validators/amount.js'
 import { stringValidator } from './validators/string.js'
 import { currencyValidator } from './validators/currency.js'
+import { nullable } from './validators/nullable.js'
 import { Model } from './model.js'
 
 const fields = {
@@ -15,6 +16,7 @@ id: 0,
   amount: 12,
   fees: 13,
   destinationAddress: 16,
+  paymentId: 17,
   transactionId: 20,
   note: 21
 }
@@ -41,8 +43,12 @@ export class Movement extends Model {
         amount: amountValidator,
         fees: numberValidator,
         destinationAddress: stringValidator,
+        // PAYMENT_ID is "if relevant": a memo/tag currency sends a string,
+        // every other movement sends null.
+        paymentId: nullable(stringValidator),
         transactionId: stringValidator,
-        note: stringValidator
+        // WITHDRAW_TRANSACTION_NOTE is optional: the doc's examples send null.
+        note: nullable(stringValidator)
       }
     })
   }
