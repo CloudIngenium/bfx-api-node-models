@@ -322,3 +322,55 @@ dailyChangePerc:6, lastPrice:7, volume:8, high:9, low:10, firstTrade:11`.
 by Bitfinex on 2026-09-23 and is modeled as a nullable `firstTrade`; the WS
 `ticker` push carries the same value at index 10 (`TradingTickerChannel`
 above).
+
+### `Movement` (`src/movement.ts`)
+
+docs.bitfinex.com/reference/rest-auth-movements: `id:0, currency:1,
+currencyName:2, mtsStarted:5, mtsUpdated:6, status:9, amount:12, fees:13,
+destinationAddress:16, paymentId:17, transactionId:20, note:21`. Slots 3-4,
+7-8, 10-11, 14-15 and 18-19 are the doc's `[ . . . ]` placeholders.
+`paymentId` (PAYMENT_ID, "if relevant") was **added 2026-12-03** (G33) and is
+nullable; `note` (WITHDRAW_TRANSACTION_NOTE, optional, `null` in both doc
+examples) validates as nullable since the same change. `amount` and `fees`
+stay plain JS numbers, signed (the doc types them String and quotes them in
+its example; this library has always decoded them as numbers). Movement rows are
+authenticated, so the tests use rows shaped per the docs page, not a recording.
+
+### `UserInfo` (`src/user-info.ts`)
+
+docs.bitfinex.com/reference/rest-auth-info-user (page updated 2026-04-03). All
+36 named slots are mapped since 2026-12-03 (G33; only `id`, `email`,
+`username`, `timezone`, `isPaperTradeEnabled` and `isUserMerchant` before).
+Every "1 if true" int is a bool field, so `null` decodes to `false`.
+
+| Index | Doc field | Model field |
+|---|---|---|
+| 0, 1, 2 | ID, EMAIL, USERNAME | `id`, `email`, `username` |
+| 3 | MTS_ACCOUNT_CREATE | `mtsAccountCreate` |
+| 4 | VERIFIED | `isVerified` (bool) |
+| 5 | VERIFICATION_LEVEL | `verificationLevel` |
+| 7, 8, 9 | TIMEZONE, LOCALE, COMPANY | `timezone`, `locale`, `company` |
+| 10 | EMAIL_VERIFIED | `isEmailVerified` (bool) |
+| 12 | SUBACCOUNT_TYPE (type "TBD" in the doc) | `subaccountType` (no validator) |
+| 14 | MTS_MASTER_ACCOUNT_CREATE | `mtsMasterAccountCreate` |
+| 15, 16 | GROUP_ID, MASTER_ACCOUNT_ID | `groupId`, `masterAccountId` |
+| 17 | INHERIT_MASTER_ACCOUNT_VERIFICATION | `inheritsMasterAccountVerification` (bool) |
+| 18, 19 | IS_GROUP_MASTER, GROUP_WITHDRAW_ENABLED | `isGroupMaster`, `isGroupWithdrawEnabled` (bool) |
+| 21, 22, 23 | PPT_ENABLED, MERCHANT_ENABLED, COMPETITION_ENABLED | `isPaperTradeEnabled`, `isUserMerchant`, `isCompetitionEnabled` (bool) |
+| 26 | 2FA_MODES | `twoFactorModes` (string array) |
+| 28-32 | IS_SECURITIES_MASTER, SECURITIES_ENABLED, IS_SECURITIES_INVESTOR_ACCREDITED, IS_SECURITIES_EL_SALVADOR, IS_SECURITIES_AIFC | `isSecuritiesMaster`, `isSecuritiesEnabled`, `isSecuritiesInvestorAccredited`, `isSecuritiesElSalvador`, `isSecuritiesAifc` (bool) |
+| 38, 39 | ALLOW_DISABLE_CTXSWITCH, CTXSWITCH_DISABLED | `allowDisableCtxSwitch`, `isCtxSwitchDisabled` (bool) |
+| 42 | HIGH_NET_WORTH | `isHighNetWorth` (bool) |
+| 44 | TIME_LAST_LOGIN (string, ISO 8601 in the example) | `timeLastLogin` |
+| 47 | VERIFICATION_LEVEL_SUBMITTED | `verificationLevelSubmitted` |
+| 49, 50 | COMP_COUNTRIES, COMP_COUNTRIES_RESID | `compCountries`, `compCountriesResid` (string arrays) |
+| 51 | COMPL_ACCOUNT_TYPE | `complAccountType` |
+| 53 | PERMITTED_BENEFICIARY | `isPermittedBeneficiary` (bool) |
+| 54 | IS_MERCHANT_ENTERPRISE | `isMerchantEnterprise` (bool) |
+
+Placeholders: 6, 11, 13, 20, 24-25, 27, 33-37, 40-41, 43, 45-46, 48, 52. The
+doc's field table and its example response agree on every slot; the example
+predates IS_SECURITIES_AIFC (32), HIGH_NET_WORTH (42) and
+PERMITTED_BENEFICIARY (53) and shows a placeholder there. BfxPingPongBot's
+paper-account guard reads PPT_ENABLED at 21 against the live exchange
+(`lib/security/testAccountGuard.ts`), which confirms that slot on the wire.

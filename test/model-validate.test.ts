@@ -137,7 +137,15 @@ describe('validate(): bool fields decode the same way unserialize decodes them',
     ['FundingOffer', ['notify', 'hidden', 'renew']],
     ['FundingCredit', ['notify', 'hidden', 'renew', 'noClose']],
     ['FundingLoan', ['notify', 'hidden', 'renew', 'noClose']],
-    ['UserInfo', ['isPaperTradeEnabled', 'isUserMerchant']],
+    ['UserInfo', [
+      'isVerified', 'isEmailVerified', 'inheritsMasterAccountVerification',
+      'isGroupMaster', 'isGroupWithdrawEnabled', 'isPaperTradeEnabled',
+      'isUserMerchant', 'isCompetitionEnabled', 'isSecuritiesMaster',
+      'isSecuritiesEnabled', 'isSecuritiesInvestorAccredited',
+      'isSecuritiesElSalvador', 'isSecuritiesAifc', 'allowDisableCtxSwitch',
+      'isCtxSwitchDisabled', 'isHighNetWorth', 'isPermittedBeneficiary',
+      'isMerchantEnterprise'
+    ]],
     ['AuthPermission', ['read', 'write']]
   ]
 
