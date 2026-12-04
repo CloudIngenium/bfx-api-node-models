@@ -313,6 +313,19 @@ found (the official positions-doc endpoint returned 404 during authoring;
 cross-checked against the existing field set instead, which is internally
 consistent with the sibling models above).
 
+**Nullable calculated fields (G44, 2026-12-04).** `pl:6, plPerc:7,
+liquidationPrice:8, leverage:9` are typed `number | null`
+(`POSITION_CALC_FIELDS`). docs.bitfinex.com/reference/ws-auth-positions:
+"If the value is equal to 'null' this means that the newly calculated value
+is not yet available" (its example `pu` frame carries all four as `null`;
+the field table marks PRICE_LIQ explicitly). The REST positions snapshot
+(rest-auth-positions-snap) and audit (rest-auth-positions-audit) endpoints
+send slots 6–10 as placeholders, so those rows always carry `null` there.
+`validate()` accepts `null` in these four slots; `toString()` renders an
+unavailable P/L or liquidation price as `n/a`. `null` means unknown, never
+zero; `Position#carryForwardCalcFields(previous)` is the opt-in last-known-value
+fill.
+
 ### `TradingTicker` (`src/trading-ticker.ts`)
 
 REST/WS trading-pair ticker. **Live-verified** against a real `tBTCUSD`

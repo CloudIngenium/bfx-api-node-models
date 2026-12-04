@@ -39,6 +39,24 @@ const o = new Order({
 console.log(o.toNewOrderPacket())
 ```
 
+### Position calculated fields can be `null`
+
+`Position.pl`, `plPerc`, `liquidationPrice` and `leverage` are `number | null`.
+Bitfinex sends `null` when "the newly calculated value is not yet available"
+(typically the position update right after a fill), and the REST positions
+snapshot/audit endpoints always send those slots as `null`. `null` means
+**unknown, not zero**: summing it as 0 erases the position's P/L. The model
+never coerces it. To keep the last known reading until the next calculated
+frame, opt in per update:
+
+```typescript
+import { Position } from '@cloudingenium/bfx-api-node-models'
+
+const next = new Position(frame)
+const stale = next.carryForwardCalcFields(previousBySymbol.get(next.symbol))
+// stale: the field names that still show the previous reading
+```
+
 ## Development
 
 ```bash
