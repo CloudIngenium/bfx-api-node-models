@@ -66,7 +66,11 @@ export class Position extends Model {
   type!: number | null
   collateral!: number | null
   collateralMin!: number | null
-  meta!: Record<string, unknown>
+  /**
+   * "JSON str" in the REST docs: an object on most rows, `null` on
+   * snapshot/history rows, a JSON string on position-claim.
+   */
+  meta!: Record<string, unknown> | string | null
   price!: number
   _apiInterface?: PositionApiInterface
 
@@ -162,8 +166,9 @@ export class Position extends Model {
         liquidationPrice: nullable(numberValidator), leverage: nullable(numberValidator),
         id: numberValidator,
         // Int-typed and null-placeholder slots as Bitfinex sends them (G50):
-        // the docs' own `ps`/`pu` examples carry null at 12/13/18 and a
-        // snapshot row null at 15/17/18.
+        // the docs' `ps`/`pu` examples carry null at 12/13/18, snap/hist rows
+        // at 15/17/18. (dateValidator already let null through; nullable()
+        // states it and also accepts an absent slot.)
         mtsCreate: nullable(dateValidator), mtsUpdate: nullable(dateValidator),
         type: nullable(numberValidator),
         collateral: nullable(numberValidator), collateralMin: nullable(numberValidator)

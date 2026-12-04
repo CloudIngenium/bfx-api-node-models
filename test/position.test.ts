@@ -19,38 +19,40 @@ const ROW = (): unknown[] => {
 }
 
 /**
- * The docs' own examples (docs.bitfinex.com/reference/ws-auth-positions),
- * verbatim apart from META: MARGIN_FUNDING_TYPE and TYPE are Int, and the
- * `ps` row carries null at MTS_CREATE/MTS_UPDATE/COLLATERAL_MIN (G50).
+ * The docs' own example rows, verbatim (docs.bitfinex.com: ws-auth-positions,
+ * rest-auth-positions, -snap, -audit, -hist): MARGIN_FUNDING_TYPE and TYPE are
+ * Int, and the rows carry null placeholders at 12/13/15/17/18/19 (G50).
  */
-const DOCS_PS_ROW = (): unknown[] => [
-  'tETHUST', 'ACTIVE', 0.2, 153.71, 0, 0, null, null, null, null, null,
-  142420429, null, null, null, 0, null, 0, null, { reason: 'TRADE' }
-]
-const DOCS_PU_ROW = (): unknown[] => {
-  const r = DOCS_PS_ROW(); r[18] = 0
-  return r
+const DOCS_META = { reason: 'TRADE', order_id: 1, liq_stage: null, trade_price: '153.71', trade_amount: '0.2' }
+const DOCS_ROWS: Record<string, () => unknown[]> = {
+  ps: () => ['tETHUST', 'ACTIVE', 0.2, 153.71, 0, 0, null, null, null, null, null, 142420429, null, null, null, 0, null, 0, null, DOCS_META],
+  pu: () => ['tETHUST', 'ACTIVE', 0.2, 153.71, 0, 0, -0.07, -0.05, 67.5, 1.4, null, 142420429, null, null, null, 0, null, 0, 0, DOCS_META],
+  positions: () => ['tBTCUSD', 'ACTIVE', 0.0195, 8565.02, 0, 0, -0.33, -0.0003, 7045.8, 3.06, null, 142355652, 1574002216000, 1574002216000, null, 0, null, 0, 0, DOCS_META],
+  snap: () => ['tETHUSD', 'ACTIVE', -0.2, 167.01, 0, 0, null, null, null, null, null, 142661142, 1579552390000, 1579552390000, null, null, null, null, null, null],
+  audit: () => ['tETHUSD', 'ACTIVE', 0.9682, 182.76, 0, 0, null, null, null, null, null, 142358085, 1574088504000, 1574088504000, null, null, null, 0, null, DOCS_META],
+  hist: () => ['tBTCUSD', 'CLOSED', 0, 8639.5, 0, 0, null, null, null, null, null, 142355652, 1574002216000, 1574003099000, null, null, null, null, null, null]
 }
+const DOCS_PS_ROW = DOCS_ROWS.ps
 
 describe('Position: validate() accepts the rows Bitfinex sends (G50)', () => {
-  test('the docs ps snapshot row', () => {
-    assert.strictEqual(Position.validate(DOCS_PS_ROW()), null)
-  })
+  for (const [name, row] of Object.entries(DOCS_ROWS)) {
+    test(`the docs ${name} row: raw, unserialized and as an instance`, () => {
+      assert.strictEqual(Position.validate(row()), null, 'raw')
+      assert.strictEqual(Position.validate(Position.unserialize(row())), null, 'unserialize')
+      assert.strictEqual(Position.validate(new Position(row())), null, 'instance')
+    })
+  }
 
-  test('the docs pu update row', () => {
-    assert.strictEqual(Position.validate(DOCS_PU_ROW()), null)
-  })
-
-  test('a snapshot/audit row with null placeholders at 15/17/18', () => {
-    const r = ROW(); r[15] = null; r[17] = null; r[18] = null
-    assert.strictEqual(Position.validate(r), null)
+  test('snapshot/history rows decode META as null (typed nullable)', () => {
+    assert.strictEqual(new Position(DOCS_ROWS.snap()).meta, null)
+    assert.strictEqual(new Position(DOCS_ROWS.hist()).meta, null)
   })
 
   test('MARGIN_FUNDING_TYPE and TYPE reject a string', () => {
     const a = ROW(); a[5] = 'USD'
-    assert.match(String(Position.validate(a)), /marginFundingType/)
+    assert.match(Position.validate(a)?.message ?? '', /^marginFundingType:/)
     const b = ROW(); b[15] = 'MARGIN'
-    assert.match(String(Position.validate(b)), /type/)
+    assert.match(Position.validate(b)?.message ?? '', /^type:/)
   })
 
   test('the Int fields decode as numbers', () => {

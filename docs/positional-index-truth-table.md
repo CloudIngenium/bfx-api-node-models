@@ -313,10 +313,10 @@ applies the same rule by inference: REST wallets-history has no doc page.
 `symbol:0, status:1, amount:2, basePrice:3, marginFunding:4,
 marginFundingType:5, pl:6, plPerc:7, liquidationPrice:8, leverage:9, id:11,
 mtsCreate:12, mtsUpdate:13, type:15, collateral:17, collateralMin:18,
-meta:19` — matches the well-known Bitfinex positions array shape. No gap
-found (the official positions-doc endpoint returned 404 during authoring;
-cross-checked against the existing field set instead, which is internally
-consistent with the sibling models above).
+meta:19` — checked 2026-12-04 against docs.bitfinex.com ws-auth-positions,
+rest-auth-positions, rest-auth-positions-snap, rest-auth-positions-audit,
+rest-auth-positions-hist and rest-auth-position-claim. The indices match;
+the types and nullability gaps found there are G44 and G50 below.
 
 **Nullable calculated fields (G44, 2026-12-04).** `pl:6, plPerc:7,
 liquidationPrice:8, leverage:9` are typed `number | null`
@@ -334,10 +334,14 @@ collection).
 
 G50: MARGIN_FUNDING_TYPE (5) and TYPE (15) are Int on the wire (0 = daily /
 term funding; 0 = margin / 1 = derivatives) and validate as numbers. The
-docs' own `ps` example carries `null` at MTS_CREATE (12), MTS_UPDATE (13) and
-COLLATERAL_MIN (18), and snapshot/audit rows at TYPE (15) and COLLATERAL
-(17); those five slots validate as nullable. The docs' `ps`/`pu` examples
-pass `validate()` end to end (test/position.test.ts).
+docs' examples carry `null` placeholders: `ps`/`pu` at MTS_CREATE (12),
+MTS_UPDATE (13) and COLLATERAL_MIN (18); snap/hist rows at 15/17/18/19;
+audit rows at 15/18 (COLLATERAL is 0 there). Slots 12/13/15/17/18 are typed
+`number | null`. META (19) is "JSON str" in the REST tables: an object in
+most examples, `null` on snap/hist, a JSON string on position-claim, so it
+is typed `Record<string, unknown> | string | null`. Every docs example row
+(ps, pu, positions, snap, audit, hist) passes `validate()` raw, unserialized
+and as an instance (test/position.test.ts).
 
 ### `TradingTicker` (`src/trading-ticker.ts`)
 
