@@ -1,7 +1,7 @@
 import assert from 'node:assert'
 import { describe, test } from 'node:test'
 
-import { Position, Order } from '../dist/index.js'
+import { Position, Order, POSITION_CALC_FIELDS } from '../dist/index.js'
 
 /**
  * Positions were at 50% function coverage. The half that was not covered is
@@ -95,6 +95,107 @@ describe('Position: claim and close', () => {
     const arg = { closePosition: async () => { seen.push('arg'); return 2 } }
     await new Position(ROW(), ctor).close(arg)
     assert.deepStrictEqual(seen, ['arg'])
+  })
+})
+
+/**
+ * G44: Bitfinex sends PL, PL_PERC, PRICE_LIQ and LEVERAGE as `null` when "the
+ * newly calculated value is not yet available" (ws-auth-positions), and as
+ * placeholders on the REST snapshot/audit endpoints. null means UNKNOWN: a
+ * consumer that read it as 0 erased ~$140-210k of P/L and raised 29 false hard
+ * breaches. Nothing in the model may turn it into 0 or NaN.
+ */
+const NULL_CALC_ROW = (): unknown[] => {
+  const r = ROW(); r[6] = null; r[7] = null; r[8] = null; r[9] = null
+  return r
+}
+
+describe('Position: calculated fields not yet available (null)', () => {
+  test('POSITION_CALC_FIELDS names exactly the four documented-nullable fields', () => {
+    assert.deepStrictEqual([...POSITION_CALC_FIELDS], ['pl', 'plPerc', 'liquidationPrice', 'leverage'])
+  })
+
+  test('null survives unserialize, the constructor, serialize and toJS', () => {
+    const decoded = Position.unserialize(NULL_CALC_ROW()) as Record<string, unknown>
+    const p = new Position(NULL_CALC_ROW())
+    const wire = p.serialize()
+    const js = p.toJS() as Record<string, unknown>
+    for (const [key, slot] of [['pl', 6], ['plPerc', 7], ['liquidationPrice', 8], ['leverage', 9]] as const) {
+      assert.strictEqual(decoded[key], null, `unserialize ${key}`)
+      assert.strictEqual(p[key], null, `constructor ${key}`)
+      assert.strictEqual(wire[slot], null, `serialize slot ${slot}`)
+      assert.strictEqual(js[key], null, `toJS ${key}`)
+    }
+  })
+
+  test('numeric calculated fields are unchanged through the round trip', () => {
+    const wire = new Position(ROW()).serialize()
+    assert.deepStrictEqual(wire.slice(6, 10), [150, 0.5, 15000, 3.3])
+  })
+
+  // Slots 6-9 only. A real snapshot/audit row still fails validate() on the
+  // Int-typed MARGIN_FUNDING_TYPE/TYPE slots and its null placeholders at
+  // 15/17/18 -- a separate, pre-existing gap (G50), not covered here.
+  test('validate accepts null in slots 6-9', () => {
+    assert.strictEqual(Position.validate(NULL_CALC_ROW()), null)
+    assert.strictEqual(Position.validate(Position.unserialize(NULL_CALC_ROW())), null)
+  })
+
+  test('validate still rejects a present-but-wrong calculated field', () => {
+    for (const slot of [6, 7, 8, 9]) {
+      const bad = ROW(); bad[slot] = 'oops'
+      assert.ok(Position.validate(bad) instanceof Error, `slot ${slot} accepted a string`)
+      const nan = ROW(); nan[slot] = Number.NaN
+      assert.ok(Position.validate(nan) instanceof Error, `slot ${slot} accepted NaN`)
+    }
+  })
+
+  test('toString renders an unavailable pl / liq as n/a, never as zero', () => {
+    const s = new Position(NULL_CALC_ROW()).toString()
+    assert.ok(s.includes('pl n/a'), s)
+    assert.ok(s.includes('liq n/a'), s)
+    assert.ok(!/pl 0\.0+\b/.test(s), `null pl rendered as zero: ${s}`)
+  })
+
+  test('carryForwardCalcFields fills only the null fields from the previous reading', () => {
+    const p = new Position(NULL_CALC_ROW())
+    const before = new Position(ROW())
+    p.pl = 99 // a fresh value must win over the previous one
+    const carried = p.carryForwardCalcFields(before)
+    assert.deepStrictEqual(carried, ['plPerc', 'liquidationPrice', 'leverage'])
+    assert.deepStrictEqual([p.pl, p.plPerc, p.liquidationPrice, p.leverage], [99, 0.5, 15000, 3.3])
+  })
+
+  test('carryForwardCalcFields never invents a value', () => {
+    const p = new Position(NULL_CALC_ROW())
+    assert.deepStrictEqual(p.carryForwardCalcFields(undefined), [])
+    assert.deepStrictEqual(p.carryForwardCalcFields(null), [])
+    assert.deepStrictEqual(p.carryForwardCalcFields({ pl: null, leverage: 2 }), ['leverage'])
+    assert.strictEqual(p.pl, null)
+    assert.strictEqual(p.plPerc, null)
+    assert.strictEqual(p.leverage, 2)
+  })
+
+  test('carryForwardCalcFields also fills fields absent from an object payload', () => {
+    const p = new Position({ symbol: 'tBTCUSD', amount: 1 })
+    assert.deepStrictEqual(p.carryForwardCalcFields({ pl: 5, plPerc: 1, liquidationPrice: 2, leverage: 3 }),
+      ['pl', 'plPerc', 'liquidationPrice', 'leverage'])
+    assert.strictEqual(p.pl, 5)
+  })
+
+  test('carryForwardCalcFields never carries NaN or Infinity', () => {
+    const p = new Position(NULL_CALC_ROW())
+    assert.deepStrictEqual(p.carryForwardCalcFields({
+      pl: Number.NaN, plPerc: Number.POSITIVE_INFINITY, liquidationPrice: Number.NEGATIVE_INFINITY, leverage: 4
+    }), ['leverage'])
+    assert.deepStrictEqual([p.pl, p.plPerc, p.liquidationPrice], [null, null, null])
+  })
+
+  test('carryForwardCalcFields refuses a collection (the ps snapshot shape)', () => {
+    const ps = new Position([NULL_CALC_ROW(), NULL_CALC_ROW()])
+    assert.strictEqual(ps.length, 2)
+    assert.throws(() => ps.carryForwardCalcFields(new Position(ROW())), /single positions only/)
+    assert.strictEqual(ps.pl, undefined, 'wrote onto the collection wrapper')
   })
 })
 

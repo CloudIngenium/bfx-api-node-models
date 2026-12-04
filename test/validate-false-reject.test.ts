@@ -83,6 +83,19 @@ describe('Wallet types: the live names, plus the legacy ones WalletHist exposes'
     assert.equal(WalletHist.type.FUNDING, 'funding')
   })
 
+  test('balanceAvailable may be null until Bitfinex calculates it (ws-auth-wallets)', () => {
+    const row = walletRow('exchange')
+    row[4] = null
+    assert.equal(Wallet.validate(row), null)
+    assert.equal(WalletHist.validate([...row.slice(0, 6), 1793200000000]), null)
+  })
+
+  test('balanceAvailable still rejects a non-number', () => {
+    const row = walletRow('exchange')
+    row[4] = 'abc'
+    assert.match(String(Wallet.validate(row)), /balanceAvailable/)
+  })
+
   test('an unknown wallet type is still rejected', () => {
     assert.match(String(Wallet.validate(walletRow('savings'))), /^Error: type:/)
   })

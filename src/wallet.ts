@@ -1,4 +1,5 @@
 import { amountValidator } from './validators/amount.js'
+import { nullable } from './validators/nullable.js'
 import { stringValidator } from './validators/string.js'
 import { currencyValidator } from './validators/currency.js'
 import { WALLET_TYPES } from './data/wallet-types.js'
@@ -32,7 +33,8 @@ export class Wallet extends Model {
         currency: currencyValidator,
         balance: amountValidator,
         unsettledInterest: amountValidator,
-        balanceAvailable: amountValidator,
+        // null until Bitfinex has calculated it (docs: ws-auth-wallets).
+        balanceAvailable: nullable(amountValidator),
         description: stringValidator
       }
     })

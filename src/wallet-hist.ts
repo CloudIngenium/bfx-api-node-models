@@ -1,5 +1,6 @@
 import { dateValidator } from './validators/date.js'
 import { amountValidator } from './validators/amount.js'
+import { nullable } from './validators/nullable.js'
 import { stringValidator } from './validators/string.js'
 import { currencyValidator } from './validators/currency.js'
 import { WALLET_TYPES } from './data/wallet-types.js'
@@ -34,7 +35,9 @@ export class WalletHist extends Model {
         currency: currencyValidator,
         balance: amountValidator,
         unsettledInterest: amountValidator,
-        balanceAvailable: amountValidator,
+        // null until Bitfinex has calculated it. Inferred from ws-auth-wallets:
+        // REST wallets-history has no doc page of its own to state it.
+        balanceAvailable: nullable(amountValidator),
         mtsUpdate: dateValidator
       }
     })

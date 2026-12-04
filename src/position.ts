@@ -6,6 +6,7 @@ import { stringValidator } from './validators/string.js'
 import { amountValidator } from './validators/amount.js'
 import { priceValidator } from './validators/price.js'
 import { dateValidator } from './validators/date.js'
+import { nullable } from './validators/nullable.js'
 import { Model } from './model.js'
 import { Order } from './order.js'
 
@@ -16,6 +17,24 @@ const fields = {
   id: 11, mtsCreate: 12, mtsUpdate: 13, type: 15, collateral: 17,
   collateralMin: 18, meta: 19
 }
+
+/**
+ * The calculated fields Bitfinex may send as `null` (wire slots 6–9: PL,
+ * PL_PERC, PRICE_LIQ, LEVERAGE).
+ *
+ * docs.bitfinex.com/reference/ws-auth-positions: "If the value is equal to
+ * 'null' this means that the newly calculated value is not yet available" —
+ * typically the `pu` right after a fill. The REST positions snapshot and audit
+ * endpoints send these slots as placeholders (always `null`). `null` here
+ * means UNKNOWN, never zero: reading it as 0 once erased ~$140–210k of P/L in
+ * a consumer's risk equity and fabricated 29 hard breaches (2026-09-23..25).
+ */
+export const POSITION_CALC_FIELDS = ['pl', 'plPerc', 'liquidationPrice', 'leverage'] as const
+export type PositionCalcField = typeof POSITION_CALC_FIELDS[number]
+export type PositionCalcValues = { [K in PositionCalcField]?: number | null }
+
+/** Renders a calculated field without turning "not yet available" into 0. */
+const UNAVAILABLE = 'n/a'
 
 interface PositionApiInterface {
   claimPosition? (params: { id: number }): Promise<unknown[]>
@@ -30,10 +49,14 @@ export class Position extends Model {
   basePrice!: number
   marginFunding!: number
   marginFundingType!: string
-  pl!: number
-  plPerc!: number
-  liquidationPrice!: number
-  leverage!: number
+  /** `null` = the newly calculated value is not yet available (not zero). */
+  pl!: number | null
+  /** `null` = the newly calculated value is not yet available (not zero). */
+  plPerc!: number | null
+  /** `null` = the newly calculated value is not yet available (not zero). */
+  liquidationPrice!: number | null
+  /** `null` = the newly calculated value is not yet available (not zero). */
+  leverage!: number | null
   mtsCreate!: number
   mtsUpdate!: number
   type!: string
@@ -64,6 +87,36 @@ export class Position extends Model {
     return apiInterface.closePosition({ position_id: this.id })
   }
 
+  /**
+   * Opt-in: fill each calculated field that is `null`/absent on this
+   * position with `previous`'s value for it, when that value is a finite
+   * number (NaN / Infinity are never carried).
+   * Bitfinex sends the fresh value seconds later; until then the last known
+   * one is the honest reading. Returns the names of the fields it carried, so
+   * the caller can mark the reading as stale. Never invents a value: a field
+   * with no previous number stays `null`. The caller owns matching `previous`
+   * to the same position (symbol / id).
+   *
+   * Single positions only: a Position built from a collection (the `ps`
+   * snapshot shape, `new Position([row, row])`) throws, because the fields
+   * live on the rows, not on the wrapper. Carry forward per row instead.
+   */
+  carryForwardCalcFields (previous: PositionCalcValues | null | undefined): PositionCalcField[] {
+    if (this._collection) {
+      throw new Error('carryForwardCalcFields supports single positions only, not a collection: construct one Position per row')
+    }
+    const carried: PositionCalcField[] = []
+    if (!previous) return carried
+    for (const key of POSITION_CALC_FIELDS) {
+      const prev = previous[key]
+      if (this[key] == null && typeof prev === 'number' && Number.isFinite(prev)) {
+        this[key] = prev
+        carried.push(key)
+      }
+    }
+    return carried
+  }
+
   orderToClose (apiInterface?: unknown): Order {
     const { symbol, amount } = this
     return new Order({
@@ -85,8 +138,10 @@ export class Position extends Model {
       'for', prepareAmount(amount),
       '@', preparePrice(price),
       `(base price ${preparePrice(basePrice)})`,
-      'pl', prepareAmount(pl),
-      'liq', preparePrice(liquidationPrice),
+      // prepareAmount(null) renders "0.00000000": a calculated field that is
+      // not yet available must not print as a zero P/L or a zero liq price.
+      'pl', pl == null ? UNAVAILABLE : prepareAmount(pl),
+      'liq', liquidationPrice == null ? UNAVAILABLE : preparePrice(liquidationPrice),
       `[funding ${prepareAmount(marginFunding)}]`
     ].filter(Boolean).join(' ')
   }
@@ -97,8 +152,11 @@ export class Position extends Model {
       validators: {
         symbol: symbolValidator, status: stringValidator, amount: amountValidator,
         basePrice: priceValidator, marginFunding: numberValidator,
-        marginFundingType: stringValidator, pl: numberValidator, plPerc: numberValidator,
-        liquidationPrice: numberValidator, leverage: numberValidator, id: numberValidator,
+        // The calculated fields are documented-nullable (POSITION_CALC_FIELDS).
+        marginFundingType: stringValidator,
+        pl: nullable(numberValidator), plPerc: nullable(numberValidator),
+        liquidationPrice: nullable(numberValidator), leverage: nullable(numberValidator),
+        id: numberValidator,
         mtsCreate: dateValidator, mtsUpdate: dateValidator, type: stringValidator,
         collateral: numberValidator, collateralMin: numberValidator
       }
