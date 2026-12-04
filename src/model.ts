@@ -26,6 +26,19 @@ function setNestedValue (arr: unknown[], path: number[], value: unknown): void {
   current[path[path.length - 1]] = value
 }
 
+/**
+ * Decode a bool slot for validate(). The wire sends 1/0 and the docs send
+ * `null` for an unset flag, so those decode exactly as unserialize() decodes
+ * them; a value that is already a boolean (object or instance data) is kept.
+ * Anything else is returned unchanged so `boolValidator` can reject it,
+ * rather than being folded into `false` where no validator could see it.
+ */
+function decodeBoolForValidation (v: unknown): unknown {
+  if (v === 1) return true
+  if (v === 0 || v === null || v === undefined) return false
+  return v
+}
+
 interface ModelConstructorParams {
   data?: unknown
   fields?: FieldMap
@@ -180,14 +193,9 @@ export class Model extends EventEmitter {
           : [fields[key] as number])
         : (data as Record<string, unknown>)[key]
 
-      // Apply the SAME bool decoding `unserialize` applies. Until 2026-09-27
-      // `boolFields` was a dead parameter here: accepted, forwarded into the
-      // collection recursion, and never read. Seven models pass it, so every
-      // one of them validated the raw wire value -- and Bitfinex sends 0/1,
-      // not true/false, so `boolValidator` reported "must be a bool" for a
-      // perfectly well-formed row. validate() and unserialize() have to agree
-      // on what a field IS before validate() can say anything useful about it.
-      const instanceValue = boolFields.includes(key) ? rawValue === 1 : rawValue
+      // validate() and unserialize() have to agree on what a bool field IS
+      // before validate() can say anything useful about it.
+      const instanceValue = boolFields.includes(key) ? decodeBoolForValidation(rawValue) : rawValue
 
       if (typeof validators[key] === 'function') {
         const errMessage = validators[key](instanceValue)
