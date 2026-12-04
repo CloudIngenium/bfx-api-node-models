@@ -41,6 +41,8 @@ export class Trade extends Model {
   static validate (data: unknown): Error | null {
     return super.validate({
       data, fields, boolFields,
+      // MAKER: 1 if maker, -1 if taker (docs: rest-auth-trades, ws-auth-trades).
+      boolFalseValues: { maker: [-1] },
       validators: {
         id: numberValidator,
         symbol: symbolValidator,

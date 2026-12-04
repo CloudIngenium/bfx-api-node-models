@@ -28,14 +28,15 @@ function setNestedValue (arr: unknown[], path: number[], value: unknown): void {
 
 /**
  * Decode a bool slot for validate(). The wire sends 1/0 and the docs send
- * `null` for an unset flag, so those decode exactly as unserialize() decodes
- * them; a value that is already a boolean (object or instance data) is kept.
- * Anything else is returned unchanged so `boolValidator` can reject it,
- * rather than being folded into `false` where no validator could see it.
+ * `null` for an unset flag; on those valid values this agrees with
+ * unserialize(). A value that is already a boolean (object or instance data)
+ * is kept. `extraFalse` lists a model's other documented false values (Trade
+ * MAKER sends -1 for a taker). Anything else is returned unchanged so
+ * `boolValidator` can reject it, where unserialize() folds it into `false`.
  */
-function decodeBoolForValidation (v: unknown): unknown {
+function decodeBoolForValidation (v: unknown, extraFalse: readonly unknown[] = []): unknown {
   if (v === 1) return true
-  if (v === 0 || v === null || v === undefined) return false
+  if (v === 0 || v === null || v === undefined || extraFalse.includes(v)) return false
   return v
 }
 
@@ -142,10 +143,12 @@ export class Model extends EventEmitter {
     return obj
   }
 
-  static validate ({ data, fields, boolFields = [], validators }: {
+  static validate ({ data, fields, boolFields = [], boolFalseValues = {}, validators }: {
     data: unknown
     fields: FieldMap
     boolFields?: string[]
+    /** Per bool field, wire values besides 0/null that mean false. */
+    boolFalseValues?: Record<string, readonly unknown[]>
     validators: ValidatorMap
   }): Error | null {
     // Every other malformed shape -- an empty array, a row of objects, a row
@@ -164,6 +167,7 @@ export class Model extends EventEmitter {
         data: i,
         fields,
         boolFields,
+        boolFalseValues,
         validators
       })).find(e => e instanceof Error) || null
     }
@@ -193,9 +197,11 @@ export class Model extends EventEmitter {
           : [fields[key] as number])
         : (data as Record<string, unknown>)[key]
 
-      // validate() and unserialize() have to agree on what a bool field IS
-      // before validate() can say anything useful about it.
-      const instanceValue = boolFields.includes(key) ? decodeBoolForValidation(rawValue) : rawValue
+      // Decode bool slots first, so the validator sees what the field means
+      // rather than its wire encoding.
+      const instanceValue = boolFields.includes(key)
+        ? decodeBoolForValidation(rawValue, boolFalseValues[key])
+        : rawValue
 
       if (typeof validators[key] === 'function') {
         const errMessage = validators[key](instanceValue)

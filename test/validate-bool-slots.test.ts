@@ -1,7 +1,7 @@
 import assert from 'node:assert'
 import { describe, test } from 'node:test'
 
-import { FundingOffer, Order } from '../dist/index.js'
+import { FundingOffer, Order, Trade } from '../dist/index.js'
 
 /**
  * G61: validate() decodes a bool slot as unserialize() does (1 → true,
@@ -102,4 +102,40 @@ describe('Order.validate(): the NOTIFY bool slot (G61)', () => {
     assert.strictEqual(order.notify, true)
     assert.strictEqual(Order.validate(order), null)
   })
+
+  test('still rejects -1, which only Trade MAKER documents as false', () => {
+    const row = orderRow(); row[ORDER_NOTIFY] = -1
+    assert.match(String(Order.validate(row)), /^Error: notify: must be a bool$/)
+  })
+})
+
+// The row shape of trade.test.ts; MAKER is index 8: "1 if true, -1 if false"
+// (docs: rest-auth-trades, ws-auth-trades).
+const tradeRow = (maker: unknown): unknown[] => [
+  402088407, 'tBTCUSD', 1793200000000, 1185815098, 0.01, 80000,
+  'EXCHANGE LIMIT', 80000, maker, -0.16, 'USD', null
+]
+
+describe('Trade.validate(): the MAKER bool slot (G61)', () => {
+  test('accepts a taker row (maker -1) and a maker row (maker 1)', () => {
+    assert.strictEqual(Trade.validate(tradeRow(-1)), null)
+    assert.strictEqual(Trade.validate(tradeRow(1)), null)
+  })
+
+  test('accepts a taker row inside a collection', () => {
+    assert.strictEqual(Trade.validate([tradeRow(1), tradeRow(-1)]), null)
+  })
+
+  test('accepts an instance and an unserialized object of a taker row', () => {
+    const t = new Trade(tradeRow(-1)) as unknown as { maker: unknown }
+    assert.strictEqual(t.maker, false)
+    assert.strictEqual(Trade.validate(t), null)
+    assert.strictEqual(Trade.validate(Trade.unserialize(tradeRow(-1))), null)
+  })
+
+  for (const [label, bad] of BAD_WIRE) {
+    test(`rejects ${label} on the wire`, () => {
+      assert.match(String(Trade.validate(tradeRow(bad))), /^Error: maker: must be a bool$/)
+    })
+  }
 })
