@@ -46,15 +46,20 @@ Bitfinex sends `null` when "the newly calculated value is not yet available"
 (typically the position update right after a fill), and the REST positions
 snapshot/audit endpoints always send those slots as `null`. `null` means
 **unknown, not zero**: summing it as 0 erases the position's P/L. The model
-never coerces it. To keep the last known reading until the next calculated
-frame, opt in per update:
+never coerces it. `validate()` accepts `null` in these four fields, and,
+because the check is `nullable`, an absent field passes too. To keep the last
+known reading until the next calculated frame, opt in per update (single
+positions only: it throws on a collection, so build one `Position` per row):
 
 ```typescript
 import { Position } from '@cloudingenium/bfx-api-node-models'
 
 const next = new Position(frame)
-const stale = next.carryForwardCalcFields(previousBySymbol.get(next.symbol))
-// stale: the field names that still show the previous reading
+const carried = next.carryForwardCalcFields(previousBySymbol.get(next.symbol))
+// Store `next` as the new previous. `carried` names only this frame's fills:
+// to know whether a field is still stale, track those names across frames
+// until a calculated value replaces them.
+previousBySymbol.set(next.symbol, next)
 ```
 
 ## Development

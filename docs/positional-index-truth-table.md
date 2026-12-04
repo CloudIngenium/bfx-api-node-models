@@ -303,6 +303,11 @@ rest-auth-wallets) plus the legacy `trading` and `deposit`, which
 `WalletHist.type` keeps exposing. Before 2026-10-28 `margin` and `funding`
 wallets failed `validate()`.
 
+`balanceAvailable:4` is nullable in `validate()` (G49, 2026-12-04):
+docs.bitfinex.com/reference/ws-auth-wallets types BALANCE_AVAILABLE as
+"Float / Null … null if the value has not yet been calculated". `WalletHist`
+applies the same rule by inference: REST wallets-history has no doc page.
+
 ### `Position` (`src/position.ts`)
 
 `symbol:0, status:1, amount:2, basePrice:3, marginFunding:4,
@@ -321,10 +326,17 @@ is not yet available" (its example `pu` frame carries all four as `null`;
 the field table marks PRICE_LIQ explicitly). The REST positions snapshot
 (rest-auth-positions-snap) and audit (rest-auth-positions-audit) endpoints
 send slots 6–10 as placeholders, so those rows always carry `null` there.
-`validate()` accepts `null` in these four slots; `toString()` renders an
-unavailable P/L or liquidation price as `n/a`. `null` means unknown, never
-zero; `Position#carryForwardCalcFields(previous)` is the opt-in last-known-value
-fill.
+`validate()` accepts `null` (or an absent value) in these four slots;
+`toString()` renders an unavailable P/L or liquidation price as `n/a`. `null`
+means unknown, never zero; `Position#carryForwardCalcFields(previous)` is the
+opt-in last-known-value fill (single positions only; it throws on a
+collection).
+
+Open gap (G50): `validate()` still rejects real rows elsewhere —
+MARGIN_FUNDING_TYPE (5) and TYPE (15) are Int on the wire but validated as
+strings, and snapshot/audit rows carry `null` placeholders at 15/17/18. So a
+post-fill `pu` frame or a snapshot/audit row does not yet pass `validate()`
+end to end.
 
 ### `TradingTicker` (`src/trading-ticker.ts`)
 

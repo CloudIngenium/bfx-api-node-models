@@ -133,7 +133,10 @@ describe('Position: calculated fields not yet available (null)', () => {
     assert.deepStrictEqual(wire.slice(6, 10), [150, 0.5, 15000, 3.3])
   })
 
-  test('validate accepts null calculated fields (a REST snapshot/audit row shape)', () => {
+  // Slots 6-9 only. A real snapshot/audit row still fails validate() on the
+  // Int-typed MARGIN_FUNDING_TYPE/TYPE slots and its null placeholders at
+  // 15/17/18 -- a separate, pre-existing gap (G50), not covered here.
+  test('validate accepts null in slots 6-9', () => {
     assert.strictEqual(Position.validate(NULL_CALC_ROW()), null)
     assert.strictEqual(Position.validate(Position.unserialize(NULL_CALC_ROW())), null)
   })
@@ -178,6 +181,21 @@ describe('Position: calculated fields not yet available (null)', () => {
     assert.deepStrictEqual(p.carryForwardCalcFields({ pl: 5, plPerc: 1, liquidationPrice: 2, leverage: 3 }),
       ['pl', 'plPerc', 'liquidationPrice', 'leverage'])
     assert.strictEqual(p.pl, 5)
+  })
+
+  test('carryForwardCalcFields never carries NaN or Infinity', () => {
+    const p = new Position(NULL_CALC_ROW())
+    assert.deepStrictEqual(p.carryForwardCalcFields({
+      pl: Number.NaN, plPerc: Number.POSITIVE_INFINITY, liquidationPrice: Number.NEGATIVE_INFINITY, leverage: 4
+    }), ['leverage'])
+    assert.deepStrictEqual([p.pl, p.plPerc, p.liquidationPrice], [null, null, null])
+  })
+
+  test('carryForwardCalcFields refuses a collection (the ps snapshot shape)', () => {
+    const ps = new Position([NULL_CALC_ROW(), NULL_CALC_ROW()])
+    assert.strictEqual(ps.length, 2)
+    assert.throws(() => ps.carryForwardCalcFields(new Position(ROW())), /single positions only/)
+    assert.strictEqual(ps.pl, undefined, 'wrote onto the collection wrapper')
   })
 })
 

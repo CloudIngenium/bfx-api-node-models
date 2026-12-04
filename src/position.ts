@@ -89,19 +89,27 @@ export class Position extends Model {
 
   /**
    * Opt-in: fill each calculated field that is `null`/absent on this
-   * position with `previous`'s value for it, when that value is a number.
+   * position with `previous`'s value for it, when that value is a finite
+   * number (NaN / Infinity are never carried).
    * Bitfinex sends the fresh value seconds later; until then the last known
    * one is the honest reading. Returns the names of the fields it carried, so
    * the caller can mark the reading as stale. Never invents a value: a field
    * with no previous number stays `null`. The caller owns matching `previous`
    * to the same position (symbol / id).
+   *
+   * Single positions only: a Position built from a collection (the `ps`
+   * snapshot shape, `new Position([row, row])`) throws, because the fields
+   * live on the rows, not on the wrapper. Carry forward per row instead.
    */
   carryForwardCalcFields (previous: PositionCalcValues | null | undefined): PositionCalcField[] {
+    if (this._collection) {
+      throw new Error('carryForwardCalcFields supports single positions only, not a collection: construct one Position per row')
+    }
     const carried: PositionCalcField[] = []
     if (!previous) return carried
     for (const key of POSITION_CALC_FIELDS) {
       const prev = previous[key]
-      if (this[key] == null && typeof prev === 'number') {
+      if (this[key] == null && typeof prev === 'number' && Number.isFinite(prev)) {
         this[key] = prev
         carried.push(key)
       }

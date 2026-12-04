@@ -35,7 +35,8 @@ export class WalletHist extends Model {
         currency: currencyValidator,
         balance: amountValidator,
         unsettledInterest: amountValidator,
-        // null until Bitfinex has calculated it (docs: ws-auth-wallets).
+        // null until Bitfinex has calculated it. Inferred from ws-auth-wallets:
+        // REST wallets-history has no doc page of its own to state it.
         balanceAvailable: nullable(amountValidator),
         mtsUpdate: dateValidator
       }
