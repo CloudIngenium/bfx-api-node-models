@@ -1,11 +1,11 @@
 {
   "schemaVersion": "cloudingenium.package-source/v1",
   "producer": "bfx-api-node-models",
-  "publishedAt": "2026-12-04T15:50:50.983Z",
+  "publishedAt": "2026-12-04T17:14:50.323Z",
   "packages": [
     {
       "name": "@cloudingenium/bfx-api-node-models",
-      "version": "12.0.0",
+      "version": "12.0.1",
       "ecosystem": "npm",
       "owner": "Trading",
       "maturity": "stable",
