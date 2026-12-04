@@ -268,7 +268,10 @@ rest-auth-funding-offers-hist: FLAGS (6) and the placeholder at 19
 (`rateReal`) are `null` in all four loan/credit examples, and the offers-hist
 example sends `null` at TYPE (6) and FLAGS (9). Those validators are
 nullable now. NOTIFY, HIDDEN and RENEW are also `null` in some examples; the
-bool decoding reads `null` as `false`, so they already passed. RATE_TYPE (8)
+bool decoding reads `null` as `false`, so they already passed. (G61,
+2026-12-04: in `validate()` a bool slot accepts only 1, 0, `null` or a real
+boolean; any other value, such as `'x'` or 2, is rejected as "must be a
+bool" instead of decoding to `false`.) RATE_TYPE (8)
 is `null` on loans-hist but has no validator. Every docs example row passes
 `validate()` raw, unserialized and as an instance
 (test/funding-docs-rows.test.ts).
