@@ -48,7 +48,8 @@ export class Position extends Model {
   amount!: number
   basePrice!: number
   marginFunding!: number
-  marginFundingType!: string
+  /** Int on the wire: 0 = daily, 1 = term (docs: ws-auth-positions). */
+  marginFundingType!: number
   /** `null` = the newly calculated value is not yet available (not zero). */
   pl!: number | null
   /** `null` = the newly calculated value is not yet available (not zero). */
@@ -57,11 +58,14 @@ export class Position extends Model {
   liquidationPrice!: number | null
   /** `null` = the newly calculated value is not yet available (not zero). */
   leverage!: number | null
-  mtsCreate!: number
-  mtsUpdate!: number
-  type!: string
-  collateral!: number
-  collateralMin!: number
+  // The fields below are null on snapshot (`ps`) and audit/snapshot REST rows
+  // (docs: ws-auth-positions examples, rest-auth-positions-snap).
+  mtsCreate!: number | null
+  mtsUpdate!: number | null
+  /** Int on the wire: 0 = margin, 1 = derivatives position. */
+  type!: number | null
+  collateral!: number | null
+  collateralMin!: number | null
   meta!: Record<string, unknown>
   price!: number
   _apiInterface?: PositionApiInterface
@@ -153,12 +157,16 @@ export class Position extends Model {
         symbol: symbolValidator, status: stringValidator, amount: amountValidator,
         basePrice: priceValidator, marginFunding: numberValidator,
         // The calculated fields are documented-nullable (POSITION_CALC_FIELDS).
-        marginFundingType: stringValidator,
+        marginFundingType: numberValidator,
         pl: nullable(numberValidator), plPerc: nullable(numberValidator),
         liquidationPrice: nullable(numberValidator), leverage: nullable(numberValidator),
         id: numberValidator,
-        mtsCreate: dateValidator, mtsUpdate: dateValidator, type: stringValidator,
-        collateral: numberValidator, collateralMin: numberValidator
+        // Int-typed and null-placeholder slots as Bitfinex sends them (G50):
+        // the docs' own `ps`/`pu` examples carry null at 12/13/18 and a
+        // snapshot row null at 15/17/18.
+        mtsCreate: nullable(dateValidator), mtsUpdate: nullable(dateValidator),
+        type: nullable(numberValidator),
+        collateral: nullable(numberValidator), collateralMin: nullable(numberValidator)
       }
     })
   }

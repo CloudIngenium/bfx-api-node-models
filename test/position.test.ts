@@ -12,11 +12,54 @@ import { Position, Order, POSITION_CALC_FIELDS } from '../dist/index.js'
 const ROW = (): unknown[] => {
   const r: unknown[] = []
   r[0] = 'tBTCUSD'; r[1] = 'ACTIVE'; r[2] = 1.5; r[3] = 20000; r[4] = 0
-  r[5] = 'USD'; r[6] = 150; r[7] = 0.5; r[8] = 15000; r[9] = 3.3
+  r[5] = 0; r[6] = 150; r[7] = 0.5; r[8] = 15000; r[9] = 3.3
   r[11] = 777; r[12] = 1600000000000; r[13] = 1600000000000
-  r[15] = 'MARGIN'; r[17] = 5000; r[18] = 1000
+  r[15] = 0; r[17] = 5000; r[18] = 1000
   return r
 }
+
+/**
+ * The docs' own examples (docs.bitfinex.com/reference/ws-auth-positions),
+ * verbatim apart from META: MARGIN_FUNDING_TYPE and TYPE are Int, and the
+ * `ps` row carries null at MTS_CREATE/MTS_UPDATE/COLLATERAL_MIN (G50).
+ */
+const DOCS_PS_ROW = (): unknown[] => [
+  'tETHUST', 'ACTIVE', 0.2, 153.71, 0, 0, null, null, null, null, null,
+  142420429, null, null, null, 0, null, 0, null, { reason: 'TRADE' }
+]
+const DOCS_PU_ROW = (): unknown[] => {
+  const r = DOCS_PS_ROW(); r[18] = 0
+  return r
+}
+
+describe('Position: validate() accepts the rows Bitfinex sends (G50)', () => {
+  test('the docs ps snapshot row', () => {
+    assert.strictEqual(Position.validate(DOCS_PS_ROW()), null)
+  })
+
+  test('the docs pu update row', () => {
+    assert.strictEqual(Position.validate(DOCS_PU_ROW()), null)
+  })
+
+  test('a snapshot/audit row with null placeholders at 15/17/18', () => {
+    const r = ROW(); r[15] = null; r[17] = null; r[18] = null
+    assert.strictEqual(Position.validate(r), null)
+  })
+
+  test('MARGIN_FUNDING_TYPE and TYPE reject a string', () => {
+    const a = ROW(); a[5] = 'USD'
+    assert.match(String(Position.validate(a)), /marginFundingType/)
+    const b = ROW(); b[15] = 'MARGIN'
+    assert.match(String(Position.validate(b)), /type/)
+  })
+
+  test('the Int fields decode as numbers', () => {
+    const p = new Position(DOCS_PS_ROW())
+    assert.strictEqual(p.marginFundingType, 0)
+    assert.strictEqual(p.type, 0)
+    assert.strictEqual(p.mtsCreate, null)
+  })
+})
 
 describe('Position: decoding', () => {
   test('unserialize skips the placeholder slots and names the rest', () => {
@@ -133,9 +176,7 @@ describe('Position: calculated fields not yet available (null)', () => {
     assert.deepStrictEqual(wire.slice(6, 10), [150, 0.5, 15000, 3.3])
   })
 
-  // Slots 6-9 only. A real snapshot/audit row still fails validate() on the
-  // Int-typed MARGIN_FUNDING_TYPE/TYPE slots and its null placeholders at
-  // 15/17/18 -- a separate, pre-existing gap (G50), not covered here.
+  // Slots 6-9 only; the Int slots and null placeholders are G50's tests above.
   test('validate accepts null in slots 6-9', () => {
     assert.strictEqual(Position.validate(NULL_CALC_ROW()), null)
     assert.strictEqual(Position.validate(Position.unserialize(NULL_CALC_ROW())), null)
