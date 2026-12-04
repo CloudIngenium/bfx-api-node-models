@@ -332,11 +332,12 @@ means unknown, never zero; `Position#carryForwardCalcFields(previous)` is the
 opt-in last-known-value fill (single positions only; it throws on a
 collection).
 
-Open gap (G50): `validate()` still rejects real rows elsewhere —
-MARGIN_FUNDING_TYPE (5) and TYPE (15) are Int on the wire but validated as
-strings, and snapshot/audit rows carry `null` placeholders at 15/17/18. So a
-post-fill `pu` frame or a snapshot/audit row does not yet pass `validate()`
-end to end.
+G50: MARGIN_FUNDING_TYPE (5) and TYPE (15) are Int on the wire (0 = daily /
+term funding; 0 = margin / 1 = derivatives) and validate as numbers. The
+docs' own `ps` example carries `null` at MTS_CREATE (12), MTS_UPDATE (13) and
+COLLATERAL_MIN (18), and snapshot/audit rows at TYPE (15) and COLLATERAL
+(17); those five slots validate as nullable. The docs' `ps`/`pu` examples
+pass `validate()` end to end (test/position.test.ts).
 
 ### `TradingTicker` (`src/trading-ticker.ts`)
 
