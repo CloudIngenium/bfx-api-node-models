@@ -46,7 +46,9 @@ export class FundingOffer extends Model {
         // for them failed every array input with "no field index declared".
         amountOrig: amountValidator,
         amount: amountValidator,
-        flags: numberValidator,
+        // FLAGS (9) and TYPE (6) are null in the docs' rest-auth-funding-offers-hist
+        // example (G56).
+        flags: nullable(numberValidator),
         rate: numberValidator,
         period: numberValidator,
         // Index 20 is a documented placeholder that live rows send as null.
@@ -56,7 +58,7 @@ export class FundingOffer extends Model {
         renew: boolValidator,
         status: stringValidator,
         symbol: fundingSymbolValidator,
-        type: stringValidator,
+        type: nullable(stringValidator),
         id: numberValidator
       }
     })
