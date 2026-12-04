@@ -260,6 +260,19 @@ is the shape `BfxLendingBot/modules/exchange/Bitfinex.py` should target for
 its `wire_decode.py` named constants (PR-5) instead of the ad-hoc
 `loan[14]`/`loan[15]` reads currently in `_parse()`.
 
+G56 (2026-12-04): `validate()` rejected every docs example row of these two
+models and of FundingOffer's history. Checked against rest-auth-funding-loans,
+rest-auth-funding-loans-hist, rest-auth-funding-credits,
+rest-auth-funding-credits-hist, rest-auth-funding-offers and
+rest-auth-funding-offers-hist: FLAGS (6) and the placeholder at 19
+(`rateReal`) are `null` in all four loan/credit examples, and the offers-hist
+example sends `null` at TYPE (6) and FLAGS (9). Those validators are
+nullable now. NOTIFY, HIDDEN and RENEW are also `null` in some examples; the
+bool decoding reads `null` as `false`, so they already passed. RATE_TYPE (8)
+is `null` on loans-hist but has no validator. Every docs example row passes
+`validate()` raw, unserialized and as an instance
+(test/funding-docs-rows.test.ts).
+
 ### `LedgerEntry` (`src/ledger-entry.ts`)
 
 Docs list `wallet` at index 2 (docs.bitfinex.com/reference/rest-auth-ledgers),

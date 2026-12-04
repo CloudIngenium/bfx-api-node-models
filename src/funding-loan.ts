@@ -4,6 +4,7 @@ import { amountValidator } from './validators/amount.js'
 import { stringValidator } from './validators/string.js'
 import { boolValidator } from './validators/bool.js'
 import { fundingSymbolValidator } from './validators/funding-symbol.js'
+import { nullable } from './validators/nullable.js'
 import { Model } from './model.js'
 
 const boolFields = ['notify', 'hidden', 'renew', 'noClose']
@@ -46,10 +47,12 @@ export class FundingLoan extends Model {
         mtsOpening: dateValidator,
         mtsLastPayout: dateValidator,
         amount: amountValidator,
-        flags: numberValidator,
+        // FLAGS (6) is null and index 19 is a documented placeholder sent as
+        // null in every docs example (rest-auth-funding-loans, -hist; G56).
+        flags: nullable(numberValidator),
         rate: numberValidator,
         period: numberValidator,
-        rateReal: numberValidator,
+        rateReal: nullable(numberValidator),
         notify: boolValidator,
         hidden: boolValidator,
         renew: boolValidator,
