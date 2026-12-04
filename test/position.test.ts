@@ -12,11 +12,56 @@ import { Position, Order, POSITION_CALC_FIELDS } from '../dist/index.js'
 const ROW = (): unknown[] => {
   const r: unknown[] = []
   r[0] = 'tBTCUSD'; r[1] = 'ACTIVE'; r[2] = 1.5; r[3] = 20000; r[4] = 0
-  r[5] = 'USD'; r[6] = 150; r[7] = 0.5; r[8] = 15000; r[9] = 3.3
+  r[5] = 0; r[6] = 150; r[7] = 0.5; r[8] = 15000; r[9] = 3.3
   r[11] = 777; r[12] = 1600000000000; r[13] = 1600000000000
-  r[15] = 'MARGIN'; r[17] = 5000; r[18] = 1000
+  r[15] = 0; r[17] = 5000; r[18] = 1000
   return r
 }
+
+/**
+ * The docs' own example rows, verbatim (docs.bitfinex.com: ws-auth-positions,
+ * rest-auth-positions, -snap, -audit, -hist): MARGIN_FUNDING_TYPE and TYPE are
+ * Int, and the rows carry null placeholders at 12/13/15/17/18/19 (G50).
+ */
+const DOCS_META = { reason: 'TRADE', order_id: 1, liq_stage: null, trade_price: '153.71', trade_amount: '0.2' }
+const DOCS_ROWS: Record<string, () => unknown[]> = {
+  ps: () => ['tETHUST', 'ACTIVE', 0.2, 153.71, 0, 0, null, null, null, null, null, 142420429, null, null, null, 0, null, 0, null, DOCS_META],
+  pu: () => ['tETHUST', 'ACTIVE', 0.2, 153.71, 0, 0, -0.07, -0.05, 67.5, 1.4, null, 142420429, null, null, null, 0, null, 0, 0, DOCS_META],
+  positions: () => ['tBTCUSD', 'ACTIVE', 0.0195, 8565.02, 0, 0, -0.33, -0.0003, 7045.8, 3.06, null, 142355652, 1574002216000, 1574002216000, null, 0, null, 0, 0, DOCS_META],
+  snap: () => ['tETHUSD', 'ACTIVE', -0.2, 167.01, 0, 0, null, null, null, null, null, 142661142, 1579552390000, 1579552390000, null, null, null, null, null, null],
+  audit: () => ['tETHUSD', 'ACTIVE', 0.9682, 182.76, 0, 0, null, null, null, null, null, 142358085, 1574088504000, 1574088504000, null, null, null, 0, null, DOCS_META],
+  hist: () => ['tBTCUSD', 'CLOSED', 0, 8639.5, 0, 0, null, null, null, null, null, 142355652, 1574002216000, 1574003099000, null, null, null, null, null, null]
+}
+const DOCS_PS_ROW = DOCS_ROWS.ps
+
+describe('Position: validate() accepts the rows Bitfinex sends (G50)', () => {
+  for (const [name, row] of Object.entries(DOCS_ROWS)) {
+    test(`the docs ${name} row: raw, unserialized and as an instance`, () => {
+      assert.strictEqual(Position.validate(row()), null, 'raw')
+      assert.strictEqual(Position.validate(Position.unserialize(row())), null, 'unserialize')
+      assert.strictEqual(Position.validate(new Position(row())), null, 'instance')
+    })
+  }
+
+  test('snapshot/history rows decode META as null (typed nullable)', () => {
+    assert.strictEqual(new Position(DOCS_ROWS.snap()).meta, null)
+    assert.strictEqual(new Position(DOCS_ROWS.hist()).meta, null)
+  })
+
+  test('MARGIN_FUNDING_TYPE and TYPE reject a string', () => {
+    const a = ROW(); a[5] = 'USD'
+    assert.match(Position.validate(a)?.message ?? '', /^marginFundingType:/)
+    const b = ROW(); b[15] = 'MARGIN'
+    assert.match(Position.validate(b)?.message ?? '', /^type:/)
+  })
+
+  test('the Int fields decode as numbers', () => {
+    const p = new Position(DOCS_PS_ROW())
+    assert.strictEqual(p.marginFundingType, 0)
+    assert.strictEqual(p.type, 0)
+    assert.strictEqual(p.mtsCreate, null)
+  })
+})
 
 describe('Position: decoding', () => {
   test('unserialize skips the placeholder slots and names the rest', () => {
@@ -133,9 +178,7 @@ describe('Position: calculated fields not yet available (null)', () => {
     assert.deepStrictEqual(wire.slice(6, 10), [150, 0.5, 15000, 3.3])
   })
 
-  // Slots 6-9 only. A real snapshot/audit row still fails validate() on the
-  // Int-typed MARGIN_FUNDING_TYPE/TYPE slots and its null placeholders at
-  // 15/17/18 -- a separate, pre-existing gap (G50), not covered here.
+  // Slots 6-9 only; the Int slots and null placeholders are G50's tests above.
   test('validate accepts null in slots 6-9', () => {
     assert.strictEqual(Position.validate(NULL_CALC_ROW()), null)
     assert.strictEqual(Position.validate(Position.unserialize(NULL_CALC_ROW())), null)
