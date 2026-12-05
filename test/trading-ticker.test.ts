@@ -84,6 +84,18 @@ test('TradingTicker — quote()/base() return "" on an unpopulated instance', ()
   assert.equal(empty.quote(), '')
 })
 
+test('TradingTicker — quote()/base() split a colon pair at the colon (G80)', () => {
+  // Live /tickers rows (2026-12-05): over half the exchange pairs and every
+  // derivative use the colon form; a 3+3 split gave 'AVA' / 'X:USD'.
+  const avax = new TradingTicker(['tAVAX:USD', 5.4265, 1, 5.43, 1, 0, 0, 5.43, 1, 5.5, 5.3, 1])
+  assert.equal(avax.base(), 'AVAX')
+  assert.equal(avax.quote(), 'USD')
+
+  const perp = new TradingTicker(['tBTCF0:USTF0', 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1])
+  assert.equal(perp.base(), 'BTCF0')
+  assert.equal(perp.quote(), 'USTF0')
+})
+
 test('TradingTicker — unserializes a collection of rows', () => {
   const result = TradingTicker.unserialize([fixture.payload, fixture.payload]) as Record<string, unknown>[]
   assert.equal(result.length, 2)

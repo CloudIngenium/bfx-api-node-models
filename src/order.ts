@@ -1,4 +1,5 @@
 import { prepareAmount, preparePrice } from './util/precision.js'
+import { splitTradingSymbol } from './util/split-trading-symbol.js'
 
 import { numberValidator } from './validators/number.js'
 import { dateValidator } from './validators/date.js'
@@ -225,7 +226,7 @@ export class Order extends Model {
       amountOrig, status, id, cid
     } = this
 
-    const market = `${symbol.substring(1, 4)}/${symbol.substring(4)}`
+    const market = splitTradingSymbol(symbol).join('/')
 
     return [
       id && `(id: ${id})`,
@@ -403,8 +404,8 @@ export class Order extends Model {
 
   getLastFillAmount (): number { return this._lastAmount - this.amount }
   resetFilledAmount (): void { this._lastAmount = this.amount }
-  getBaseCurrency (): string { return this.symbol.substring(1, 4) }
-  getQuoteCurrency (): string { return this.symbol.substring(4) }
+  getBaseCurrency (): string { return splitTradingSymbol(this.symbol)[0] }
+  getQuoteCurrency (): string { return splitTradingSymbol(this.symbol)[1] }
   getNotionalValue (): number { return Math.abs(this.amount * this.price) }
 
   isPartiallyFilled (): boolean {
@@ -470,11 +471,11 @@ export class Order extends Model {
   }
 
   static getBaseCurrency (arr: unknown[] = []): string {
-    return ((arr[3] as string) || '').substring(1, 4).toUpperCase()
+    return splitTradingSymbol((arr[3] as string) || '')[0].toUpperCase()
   }
 
   static getQuoteCurrency (arr: unknown[] = []): string {
-    return ((arr[3] as string) || '').substring(4).toUpperCase()
+    return splitTradingSymbol((arr[3] as string) || '')[1].toUpperCase()
   }
 
   static validate (data: unknown): Error | null {
