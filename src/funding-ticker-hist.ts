@@ -12,6 +12,17 @@ symbol: 0,
   mtsUpdate: 15
 }
 
+/**
+ * A funding row of GET /tickers/hist.
+ *
+ * Unverifiable against the live API (G82): on 2026-12-05,
+ * `/tickers/hist?symbols=fUSD` returned `[]` and `?symbols=ALL` returned only
+ * `t` rows, and docs.bitfinex.com/reference/rest-public-tickers-history
+ * documents only the trading row (SYMBOL, BID, ASK, MTS). The indices above
+ * come from the recorded fixture, not from a row Bitfinex serves today. Kept
+ * because it is a public export; for funding history use FundingTicker
+ * snapshots or the candles endpoint.
+ */
 export class FundingTickerHist extends Model {
   constructor (data: unknown = {}) {
     super({ data, fields })
