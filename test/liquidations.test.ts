@@ -53,6 +53,51 @@ describe('Liquidations: the [[row]] REST wrapping', () => {
     assert.equal(m.liquidationPrice, null)
   })
 
+  test('priceAcquired reads index 11 under the docs name, and is not a wire field (G83)', () => {
+    const i = rows.findIndex((r) => typeof r[11] === 'number')
+    assert.ok(i >= 0, 'the fixture must carry a numeric index 11')
+    const m = new Liquidations(wire[i]) as unknown as Liquidations & Record<string, unknown>
+    assert.equal(m.priceAcquired, rows[i][11])
+    assert.equal(m.priceAcquired, m.liquidationPrice)
+
+    const js = m.toJS() as Record<string, unknown>
+    assert.equal(js.liquidationPrice, rows[i][11])
+    assert.ok(!('priceAcquired' in js), 'toJS() must not carry the alias')
+    assert.equal((m.serialize() as unknown[])[11], rows[i][11])
+
+    const nul = new Liquidations(wire[2]) as unknown as Liquidations
+    assert.equal(nul.priceAcquired, null)
+    assert.equal(new Liquidations().priceAcquired, null)
+  })
+
+  test('priceAcquired is a two-way alias: object data and assignment set index 11 (G83)', () => {
+    const fromDocsName = new Liquidations({ posId: 1, priceAcquired: 5 }) as unknown as Liquidations & Record<string, unknown>
+    assert.equal(fromDocsName.liquidationPrice, 5)
+    assert.equal((fromDocsName.serialize() as unknown[])[11], 5)
+
+    fromDocsName.priceAcquired = 7
+    assert.equal(fromDocsName.liquidationPrice, 7)
+    assert.ok(!Object.keys(fromDocsName).includes('priceAcquired'), 'no own property shadows the alias')
+
+    fromDocsName.priceAcquired = null
+    assert.equal(fromDocsName.liquidationPrice, null)
+  })
+
+  test('an undefined priceAcquired never wipes liquidationPrice (G83)', () => {
+    const spread = new Liquidations({ liquidationPrice: 9, priceAcquired: undefined }) as unknown as Liquidations & Record<string, unknown>
+    assert.equal(spread.liquidationPrice, 9)
+    assert.equal((spread.serialize() as unknown[])[11], 9)
+
+    spread.priceAcquired = undefined as unknown as null
+    assert.equal(spread.priceAcquired, 9)
+  })
+
+  test('a collection instance reads priceAcquired as null and its rows lack the key (G83)', () => {
+    const col = new Liquidations(wire) as unknown as Liquidations & Array<Record<string, unknown>>
+    assert.equal(col.priceAcquired, null)
+    assert.ok(!('priceAcquired' in col[0]))
+  })
+
   test('a single-row response [[[row]]] decodes as a one-row collection', () => {
     const out = Liquidations.unserialize([wire[0]]) as Array<Record<string, unknown>>
     assert.equal(out.length, 1)
