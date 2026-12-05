@@ -78,6 +78,18 @@ describe('Liquidations: the [[row]] REST wrapping', () => {
     fromDocsName.priceAcquired = 7
     assert.equal(fromDocsName.liquidationPrice, 7)
     assert.ok(!Object.keys(fromDocsName).includes('priceAcquired'), 'no own property shadows the alias')
+
+    fromDocsName.priceAcquired = null
+    assert.equal(fromDocsName.liquidationPrice, null)
+  })
+
+  test('an undefined priceAcquired never wipes liquidationPrice (G83)', () => {
+    const spread = new Liquidations({ liquidationPrice: 9, priceAcquired: undefined }) as unknown as Liquidations & Record<string, unknown>
+    assert.equal(spread.liquidationPrice, 9)
+    assert.equal((spread.serialize() as unknown[])[11], 9)
+
+    spread.priceAcquired = undefined as unknown as null
+    assert.equal(spread.priceAcquired, 9)
   })
 
   test('a collection instance reads priceAcquired as null and its rows lack the key (G83)', () => {

@@ -45,6 +45,9 @@ export class Liquidations extends Model {
    * gives it, PRICE_ACQUIRED. An alias of `liquidationPrice`, which keeps its
    * name for compatibility (G83): reading one reads the other, and setting
    * either (by assignment or as object data to the constructor) sets index 11.
+   * Setting `priceAcquired` to `undefined` is ignored, so a spread record with
+   * an empty `priceAcquired` keeps `liquidationPrice`. Object data that sets
+   * both keys to values: the later key wins (Object.assign order).
    *
    * Not a wire field: serialize()/toJS() and unserialize() never carry it,
    * and the plain rows of a collection instance do not have it (a collection
@@ -54,8 +57,8 @@ export class Liquidations extends Model {
     return (this.liquidationPrice as number | null | undefined) ?? null
   }
 
-  set priceAcquired (v: number | null) {
-    this.liquidationPrice = v
+  set priceAcquired (v: number | null | undefined) {
+    if (v !== undefined) this.liquidationPrice = v
   }
 
   static unserialize (data: unknown): Record<string, unknown> | Record<string, unknown>[] {
