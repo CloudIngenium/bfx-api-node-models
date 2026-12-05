@@ -59,12 +59,31 @@ describe('Liquidations: the [[row]] REST wrapping', () => {
     const m = new Liquidations(wire[i]) as unknown as Liquidations & Record<string, unknown>
     assert.equal(m.priceAcquired, rows[i][11])
     assert.equal(m.priceAcquired, m.liquidationPrice)
-    assert.deepEqual(m.serialize(), new Liquidations(wire[i]).serialize())
-    assert.ok(!('priceAcquired' in (Liquidations.unserialize(rows[i]) as Record<string, unknown>)))
+
+    const js = m.toJS() as Record<string, unknown>
+    assert.equal(js.liquidationPrice, rows[i][11])
+    assert.ok(!('priceAcquired' in js), 'toJS() must not carry the alias')
+    assert.equal((m.serialize() as unknown[])[11], rows[i][11])
 
     const nul = new Liquidations(wire[2]) as unknown as Liquidations
     assert.equal(nul.priceAcquired, null)
     assert.equal(new Liquidations().priceAcquired, null)
+  })
+
+  test('priceAcquired is a two-way alias: object data and assignment set index 11 (G83)', () => {
+    const fromDocsName = new Liquidations({ posId: 1, priceAcquired: 5 }) as unknown as Liquidations & Record<string, unknown>
+    assert.equal(fromDocsName.liquidationPrice, 5)
+    assert.equal((fromDocsName.serialize() as unknown[])[11], 5)
+
+    fromDocsName.priceAcquired = 7
+    assert.equal(fromDocsName.liquidationPrice, 7)
+    assert.ok(!Object.keys(fromDocsName).includes('priceAcquired'), 'no own property shadows the alias')
+  })
+
+  test('a collection instance reads priceAcquired as null and its rows lack the key (G83)', () => {
+    const col = new Liquidations(wire) as unknown as Liquidations & Array<Record<string, unknown>>
+    assert.equal(col.priceAcquired, null)
+    assert.ok(!('priceAcquired' in col[0]))
   })
 
   test('a single-row response [[[row]]] decodes as a one-row collection', () => {

@@ -41,17 +41,21 @@ export class Liquidations extends Model {
   }
 
   /**
-   * Wire index 11 under the docs' own name, PRICE_ACQUIRED: the price the
-   * system acquired the position at, not a trigger level (a live long
-   * position on 2026-12-05 showed it below the base price). Same value as
-   * `liquidationPrice`, which keeps its name for compatibility (G83).
+   * Wire index 11 under the name docs.bitfinex.com/reference/rest-public-liquidations
+   * gives it, PRICE_ACQUIRED. An alias of `liquidationPrice`, which keeps its
+   * name for compatibility (G83): reading one reads the other, and setting
+   * either (by assignment or as object data to the constructor) sets index 11.
    *
-   * Read-only, on a single-row instance only: not a wire field, so
-   * serialize()/toJS() and unserialize() never carry it, and the plain rows
-   * of a collection instance do not have it.
+   * Not a wire field: serialize()/toJS() and unserialize() never carry it,
+   * and the plain rows of a collection instance do not have it (a collection
+   * instance reads `null`).
    */
   get priceAcquired (): number | null {
     return (this.liquidationPrice as number | null | undefined) ?? null
+  }
+
+  set priceAcquired (v: number | null) {
+    this.liquidationPrice = v
   }
 
   static unserialize (data: unknown): Record<string, unknown> | Record<string, unknown>[] {

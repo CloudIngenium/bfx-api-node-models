@@ -176,7 +176,7 @@ per row. `isMatch` / `isMarketSold` are the wire 0/1 and stay numbers (no
 | 8 | IS_MATCH | `isMatch` | pre-existing (validator fixed: 0/1, was `boolValidator`) |
 | 9 | IS_MARKET_SOLD | `isMarketSold` | pre-existing (validator fixed: 0/1, was `boolValidator`) |
 | 10 | *placeholder* | — | — |
-| 11 | PRICE_ACQUIRED (docs name) | `liquidationPrice` | **added 2026-10-28** (nullable; `null` on live rows; named after upstream bitfinexcom/bfx-api-node-models PR #59; read-only getter alias `priceAcquired` added for G83, since the value is the acquisition price, not a trigger level: below the base price on a live long row, 2026-12-05) |
+| 11 | PRICE_ACQUIRED (docs name) | `liquidationPrice` | **added 2026-10-28** (nullable; `null` on live rows; named after upstream bitfinexcom/bfx-api-node-models PR #59; two-way alias `priceAcquired`, the docs name, added for G83) |
 
 Source: docs.bitfinex.com/reference/rest-public-liquidations.
 
