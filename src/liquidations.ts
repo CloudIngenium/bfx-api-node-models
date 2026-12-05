@@ -40,6 +40,20 @@ export class Liquidations extends Model {
     super({ data, fields })
   }
 
+  /**
+   * Wire index 11 under the docs' own name, PRICE_ACQUIRED: the price the
+   * system acquired the position at, not a trigger level (a live long
+   * position on 2026-12-05 showed it below the base price). Same value as
+   * `liquidationPrice`, which keeps its name for compatibility (G83).
+   *
+   * Read-only, on a single-row instance only: not a wire field, so
+   * serialize()/toJS() and unserialize() never carry it, and the plain rows
+   * of a collection instance do not have it.
+   */
+  get priceAcquired (): number | null {
+    return (this.liquidationPrice as number | null | undefined) ?? null
+  }
+
   static unserialize (data: unknown): Record<string, unknown> | Record<string, unknown>[] {
     return super.unserialize({ data: unwrapRows(data), fields })
   }

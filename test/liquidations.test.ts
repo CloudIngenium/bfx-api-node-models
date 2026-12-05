@@ -53,6 +53,20 @@ describe('Liquidations: the [[row]] REST wrapping', () => {
     assert.equal(m.liquidationPrice, null)
   })
 
+  test('priceAcquired reads index 11 under the docs name, and is not a wire field (G83)', () => {
+    const i = rows.findIndex((r) => typeof r[11] === 'number')
+    assert.ok(i >= 0, 'the fixture must carry a numeric index 11')
+    const m = new Liquidations(wire[i]) as unknown as Liquidations & Record<string, unknown>
+    assert.equal(m.priceAcquired, rows[i][11])
+    assert.equal(m.priceAcquired, m.liquidationPrice)
+    assert.deepEqual(m.serialize(), new Liquidations(wire[i]).serialize())
+    assert.ok(!('priceAcquired' in (Liquidations.unserialize(rows[i]) as Record<string, unknown>)))
+
+    const nul = new Liquidations(wire[2]) as unknown as Liquidations
+    assert.equal(nul.priceAcquired, null)
+    assert.equal(new Liquidations().priceAcquired, null)
+  })
+
   test('a single-row response [[[row]]] decodes as a one-row collection', () => {
     const out = Liquidations.unserialize([wire[0]]) as Array<Record<string, unknown>>
     assert.equal(out.length, 1)
