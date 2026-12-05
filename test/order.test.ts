@@ -374,6 +374,25 @@ describe('Order: currency pairs', () => {
   test('the statics tolerate an empty row', () => {
     assert.deepStrictEqual([Order.getBaseCurrency(), Order.getQuoteCurrency()], ['', ''])
   })
+
+  test('a colon pair splits at the colon, instance and statics (G80)', () => {
+    const o = new Order({ symbol: 'tAVAX:USD' })
+    assert.deepStrictEqual([o.getBaseCurrency(), o.getQuoteCurrency()], ['AVAX', 'USD'])
+
+    const row = [1, 2, 3, 'tbtcf0:ustf0']
+    assert.deepStrictEqual(
+      [Order.getBaseCurrency(row), Order.getQuoteCurrency(row)], ['BTCF0', 'USTF0'])
+  })
+
+  test('toString names a colon pair as BASE/QUOTE (G80)', () => {
+    const s = new Order({ symbol: 'tAVAX:USD', amount: 1, type: 'EXCHANGE LIMIT', price: 5 }).toString()
+    assert.ok(s.includes('AVAX/USD'), s)
+  })
+
+  test('a funding symbol keeps the old split: currency, then nothing', () => {
+    const o = new Order({ symbol: 'fUSD' })
+    assert.deepStrictEqual([o.getBaseCurrency(), o.getQuoteCurrency()], ['USD', ''])
+  })
 })
 
 describe('Order: websocket listeners', () => {
