@@ -1,4 +1,5 @@
 import { prepareAmount, preparePrice } from './util/precision.js'
+import { splitTradingSymbol } from './util/split-trading-symbol.js'
 
 import { numberValidator } from './validators/number.js'
 import { symbolValidator } from './validators/symbol.js'
@@ -137,7 +138,7 @@ export class Position extends Model {
 
   toString (): string {
     const { symbol = '', amount, price, status, id, basePrice, marginFunding, pl, liquidationPrice } = this
-    const market = `${symbol.substring(1, 4)}/${symbol.substring(4)}`
+    const market = splitTradingSymbol(symbol).join('/')
 
     return [
       id && `(id: ${id})`,

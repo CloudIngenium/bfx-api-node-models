@@ -250,4 +250,11 @@ describe('Position: rendering', () => {
       assert.ok(s.includes(part), `toString() omitted ${part}: ${s}`)
     }
   })
+
+  test('toString names a derivative pair at its colon (G80)', () => {
+    const r = ROW()
+    r[0] = 'tBTCF0:USTF0'
+    const s = new Position(r).toString()
+    assert.ok(s.includes('BTCF0/USTF0'), s)
+  })
 })

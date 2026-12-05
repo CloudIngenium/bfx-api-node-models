@@ -5,6 +5,7 @@ import { symbolValidator } from './validators/symbol.js'
 import { dateValidator } from './validators/date.js'
 import { nullable } from './validators/nullable.js'
 import { Model } from './model.js'
+import { splitTradingSymbol } from './util/split-trading-symbol.js'
 
 // Field indices per docs.bitfinex.com/reference/rest-public-tickers (trading
 // pair row) — see docs/positional-index-truth-table.md. This is the
@@ -39,8 +40,8 @@ export class TradingTicker extends Model {
     return super.unserialize({ data, fields })
   }
 
-  quote (): string { return (this.symbol as string || '').substring(4) }
-  base (): string { return (this.symbol as string || '').substring(1, 4) }
+  quote (): string { return splitTradingSymbol(this.symbol as string || '')[1] }
+  base (): string { return splitTradingSymbol(this.symbol as string || '')[0] }
 
   static validate (data: unknown): Error | null {
     return super.validate({
