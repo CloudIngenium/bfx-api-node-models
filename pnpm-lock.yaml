@@ -61,8 +61,8 @@ importers:
         version: 1.2.2
     devDependencies:
       '@cloudingenium/oxlint-config':
-        specifier: ^1.2.1
-        version: 1.2.1(oxlint-tsgolint@7.0.2009)(oxlint@1.95.0(oxlint-tsgolint@7.0.2009))
+        specifier: ^1.5.0
+        version: 1.5.0(oxlint-tsgolint@7.0.2009)(oxlint@1.95.0(oxlint-tsgolint@7.0.2009))
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
@@ -78,8 +78,8 @@ importers:
 
 packages:
 
-  '@cloudingenium/oxlint-config@1.2.1':
-    resolution: {integrity: sha512-eEOMYCFtgARA0HRZl7TH58LMP7npGdfFtuzBvURkyQ/Q1j48x6NBKG+peXup0K++xjC83tfbBPL44Q2XIFyCJA==, tarball: https://npm.pkg.github.com/download/@cloudingenium/oxlint-config/1.2.1/895087cf44b610d1379b47a11b337562676b024e}
+  '@cloudingenium/oxlint-config@1.5.0':
+    resolution: {integrity: sha512-xJg9BDSBOpohcmrn2GG61OfhbL+FjBtyn8xGCp4/zDmvnJDsOO0GDW5conYWkb30dYb0KIloGt2lCIEXcxEdLw==, tarball: https://npm.pkg.github.com/download/@cloudingenium/oxlint-config/1.5.0/91193eb52de5b29fe23c6727e6df7bd55b3be40a}
     peerDependencies:
       oxlint: ^1.88.0
       oxlint-tsgolint: ^7.0.2004
@@ -394,7 +394,7 @@ packages:
 
 snapshots:
 
-  '@cloudingenium/oxlint-config@1.2.1(oxlint-tsgolint@7.0.2009)(oxlint@1.95.0(oxlint-tsgolint@7.0.2009))':
+  '@cloudingenium/oxlint-config@1.5.0(oxlint-tsgolint@7.0.2009)(oxlint@1.95.0(oxlint-tsgolint@7.0.2009))':
     dependencies:
       oxlint: 1.95.0(oxlint-tsgolint@7.0.2009)
       oxlint-tsgolint: 7.0.2009
