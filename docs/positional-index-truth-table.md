@@ -378,10 +378,24 @@ destinationAddress:16, paymentId:17, transactionId:20, note:21`. Slots 3-4,
 `paymentId` (PAYMENT_ID, "if relevant") was **added 2026-12-03** (G33) and is
 nullable; `note` (WITHDRAW_TRANSACTION_NOTE, optional: a string in the doc's
 withdrawal example, `null` in its deposit example) validates as nullable since
-the same change. `amount` and `fees`
-stay plain JS numbers, signed (the doc types them String and quotes them in
-its example; this library has always decoded them as numbers). Movement rows are
-authenticated, so the tests use rows shaped per the docs page, not a recording.
+the same change. `amount` and `fees` are passed through as Bitfinex sends
+them, signed: the doc types them String and quotes them in its example, so
+`validate()` accepts a number or a decimal string. `destinationAddress` and
+`transactionId` validate as nullable, because a wire transfer has neither (from
+the movement-info example). `id` validates as a number: the doc's table types
+it String, but its examples send it unquoted. Movement rows are authenticated, so the tests use rows shaped per the docs
+page, not a recording.
+
+### `MovementInfo` (`src/movement-info.ts`)
+
+docs.bitfinex.com/reference/movement-info (page updated 2026-12-14): slots
+0-2, 5-6, 9, 12-13, 16-17 and 20-21 as in `Movement`, plus `remark:4,
+bankFees:24, bankRouterId:25, externalBankMovId:28, externalBankMovStatus:29,
+externalBankMovDescription:30, externalBankAccInfo:31`. The page's names for
+`currencyName`, `memo` and `note` are CURRENCY_METHOD, PAYMENT_ID and
+MOVEMENT_NOTE; `externalBankAccInfo` is an object. The address, memo and
+transaction id are null in the page's wire example. The bank fields and
+`remark` validate as nullable by assumption: the page has no crypto example.
 
 ### `UserInfo` (`src/user-info.ts`)
 
