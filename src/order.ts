@@ -1,5 +1,6 @@
 import { prepareAmount, preparePrice } from './util/precision.js'
 import { splitTradingSymbol } from './util/split-trading-symbol.js'
+import { defineHidden } from './util/define-hidden.js'
 
 import { numberValidator } from './validators/number.js'
 import { dateValidator } from './validators/date.js'
@@ -90,6 +91,11 @@ export class Order extends Model {
   affiliateCode!: string
   tif!: string
   cidOCO!: number
+  /**
+   * The client the order was built with. Non-enumerable, so logging or
+   * serializing an order never writes the client, which holds the API key and
+   * secret.
+   */
   _apiInterface?: ApiInterface
   _lastAmount!: number
 
@@ -125,7 +131,7 @@ export class Order extends Model {
       this.protectSelfMatch = d.protectSelfMatch as boolean
     }
     this.affiliateCode = d.affiliateCode as string
-    this._apiInterface = apiInterface
+    defineHidden(this, '_apiInterface', apiInterface)
 
     this._onWSOrderNew = this._onWSOrderNew.bind(this)
     this._onWSOrderUpdate = this._onWSOrderUpdate.bind(this)

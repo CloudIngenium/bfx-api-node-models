@@ -1,5 +1,6 @@
 import { prepareAmount, preparePrice } from './util/precision.js'
 import { splitTradingSymbol } from './util/split-trading-symbol.js'
+import { defineHidden } from './util/define-hidden.js'
 
 import { numberValidator } from './validators/number.js'
 import { symbolValidator } from './validators/symbol.js'
@@ -73,11 +74,16 @@ export class Position extends Model {
    */
   meta!: Record<string, unknown> | string | null
   price!: number
+  /**
+   * The client the position was built with. Non-enumerable, so logging or
+   * serializing a position never writes the client, which holds the API key
+   * and secret.
+   */
   _apiInterface?: PositionApiInterface
 
   constructor (data: unknown = {}, apiInterface?: PositionApiInterface) {
     super({ data, fields })
-    this._apiInterface = apiInterface
+    defineHidden(this, '_apiInterface', apiInterface)
   }
 
   static unserialize (data: unknown): Record<string, unknown> | Record<string, unknown>[] {
