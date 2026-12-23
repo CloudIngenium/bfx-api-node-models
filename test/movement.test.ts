@@ -69,13 +69,20 @@ describe('Movement: validate accepts what the doc says Bitfinex sends', () => {
     assert.strictEqual(m.fees, '-0.00135')
   })
 
+  test('a small fee quoted with an exponent', () => {
+    for (const v of ['4e-7', '-9.7e-7', '1E+3']) {
+      const row = ROW(); row[13] = v
+      assert.strictEqual(Movement.validate(row), null, v)
+    }
+  })
+
   test('a wire: no destination address and no transaction id', () => {
     const row = ROW(); row[16] = null; row[17] = null; row[20] = null
     assert.strictEqual(Movement.validate(row), null)
   })
 
   test('still rejects an amount that is not a number', () => {
-    for (const v of ['', ' 1', '1e3', 'abc', '1.', null, NaN, {}]) {
+    for (const v of ['', ' 1', 'abc', '1.', '.5', '1e', '1,000', 'Infinity', null, NaN, {}]) {
       const row = ROW(); row[12] = v
       assert.match(String(Movement.validate(row)), /amount: must be a number or a decimal string/)
     }
@@ -102,7 +109,8 @@ describe('MovementInfo', () => {
     assert.deepStrictEqual(m.externalBankAccInfo, { router: 'my-router', meta: { foo: 'bar' } })
   })
 
-  test('a crypto movement has no bank fields', () => {
+  // Assumed shape: the page has no crypto example
+  test('a crypto movement with null bank fields validates', () => {
     const row: unknown[] = Array.from({ length: 32 }, () => null)
     ROW().forEach((v, i) => { row[i] = v })
     row[21] = null

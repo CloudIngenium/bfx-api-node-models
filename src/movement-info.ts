@@ -45,8 +45,9 @@ export class MovementInfo extends Model {
         id: numberValidator,
         currency: currencyValidator,
         currencyName: stringValidator,
-        // A crypto movement has no bank fields and a wire has no address, memo
-        // or transaction hash: the doc's wire example sends null for those.
+        // The doc's wire example sends null for the address, memo and
+        // transaction id. Null bank fields and remark on a crypto movement are
+        // assumed: the page has no crypto example.
         remark: nullable(stringValidator),
         mtsStarted: dateValidator,
         mtsUpdated: dateValidator,
