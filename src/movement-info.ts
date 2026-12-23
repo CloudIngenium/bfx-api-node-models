@@ -3,6 +3,8 @@ import { dateValidator } from './validators/date.js'
 import { amountValidator } from './validators/amount.js'
 import { stringValidator } from './validators/string.js'
 import { currencyValidator } from './validators/currency.js'
+import { nullable } from './validators/nullable.js'
+import { objectValidator } from './validators/object.js'
 import { Model } from './model.js'
 
 const fields = {
@@ -43,22 +45,24 @@ export class MovementInfo extends Model {
         id: numberValidator,
         currency: currencyValidator,
         currencyName: stringValidator,
-        remark: stringValidator,
+        // A crypto movement has no bank fields and a wire has no address, memo
+        // or transaction hash: the doc's wire example sends null for those.
+        remark: nullable(stringValidator),
         mtsStarted: dateValidator,
         mtsUpdated: dateValidator,
         status: stringValidator,
         amount: amountValidator,
         fees: numberValidator,
-        destinationAddress: stringValidator,
-        memo: stringValidator,
-        transactionId: stringValidator,
-        note: stringValidator,
-        bankFees: numberValidator,
-        bankRouterId: numberValidator,
-        externalBankMovId: stringValidator,
-        externalBankMovStatus: stringValidator,
-        externalBankMovDescription: stringValidator,
-        externalBankAccInfo: stringValidator
+        destinationAddress: nullable(stringValidator),
+        memo: nullable(stringValidator),
+        transactionId: nullable(stringValidator),
+        note: nullable(stringValidator),
+        bankFees: nullable(numberValidator),
+        bankRouterId: nullable(numberValidator),
+        externalBankMovId: nullable(stringValidator),
+        externalBankMovStatus: nullable(stringValidator),
+        externalBankMovDescription: nullable(stringValidator),
+        externalBankAccInfo: nullable(objectValidator)
       }
     })
   }

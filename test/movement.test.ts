@@ -1,7 +1,7 @@
 import assert from 'node:assert'
 import { describe, test } from 'node:test'
 
-import { Movement } from '../dist/index.js'
+import { Movement, MovementInfo } from '../dist/index.js'
 
 /**
  * `auth/r/movements` is authenticated, so ROW is shaped per the field table of
@@ -57,5 +57,67 @@ describe('Movement: PAYMENT_ID', () => {
   test('validate rejects a non-string payment id', () => {
     const bad = ROW(); bad[17] = 2468013579
     assert.match(String(Movement.validate(bad)), /paymentId: must be a string/)
+  })
+})
+
+describe('Movement: validate accepts what the doc says Bitfinex sends', () => {
+  test('AMOUNT and FEES quoted as decimal strings, passed through unchanged', () => {
+    const row = ROW(); row[12] = '0.26300954'; row[13] = '-0.00135'
+    assert.strictEqual(Movement.validate(row), null)
+    const m = Movement.unserialize(row) as Record<string, unknown>
+    assert.strictEqual(m.amount, '0.26300954')
+    assert.strictEqual(m.fees, '-0.00135')
+  })
+
+  test('a wire: no destination address and no transaction id', () => {
+    const row = ROW(); row[16] = null; row[17] = null; row[20] = null
+    assert.strictEqual(Movement.validate(row), null)
+  })
+
+  test('still rejects an amount that is not a number', () => {
+    for (const v of ['', ' 1', '1e3', 'abc', '1.', null, NaN, {}]) {
+      const row = ROW(); row[12] = v
+      assert.match(String(Movement.validate(row)), /amount: must be a number or a decimal string/)
+    }
+  })
+})
+
+/** The "Result" example of docs.bitfinex.com/reference/movement-info (read 2026-12-23). */
+const WIRE = (): unknown[] => [
+  24, 'EUR', 'WIRE', null, 'remark related to bank details',
+  1677086074000, 1677086210000, null, null, 'COMPLETED', null, null,
+  -29.5, -0.5, null, null, null, null, null, null, null, 'testing note',
+  null, null, 0, 123, null, null, 'abcd-1234', 'COMPLETED',
+  'finished withdrawal in platform', { router: 'my-router', meta: { foo: 'bar' } }
+]
+
+describe('MovementInfo', () => {
+  test('the doc example validates and decodes', () => {
+    assert.strictEqual(MovementInfo.validate(WIRE()), null)
+    const m = MovementInfo.unserialize(WIRE()) as Record<string, unknown>
+    assert.strictEqual(m.remark, 'remark related to bank details')
+    assert.strictEqual(m.amount, -29.5)
+    assert.strictEqual(m.bankRouterId, 123)
+    assert.strictEqual(m.externalBankMovId, 'abcd-1234')
+    assert.deepStrictEqual(m.externalBankAccInfo, { router: 'my-router', meta: { foo: 'bar' } })
+  })
+
+  test('a crypto movement has no bank fields', () => {
+    const row: unknown[] = Array.from({ length: 32 }, () => null)
+    ROW().forEach((v, i) => { row[i] = v })
+    row[21] = null
+    assert.strictEqual(MovementInfo.validate(row), null)
+  })
+
+  test('still rejects a wrong type in an optional slot', () => {
+    for (const [i, v, msg] of [
+      [16, 1, /destinationAddress: must be a string/],
+      [24, '0', /bankFees: must be a number/],
+      [31, 'x', /externalBankAccInfo: must be an object/],
+      [31, [], /externalBankAccInfo: must be an object/]
+    ] as const) {
+      const row = WIRE(); row[i] = v
+      assert.match(String(MovementInfo.validate(row)), msg)
+    }
   })
 })

@@ -1,6 +1,6 @@
 import { numberValidator } from './validators/number.js'
 import { dateValidator } from './validators/date.js'
-import { amountValidator } from './validators/amount.js'
+import { numericValidator } from './validators/numeric.js'
 import { stringValidator } from './validators/string.js'
 import { currencyValidator } from './validators/currency.js'
 import { nullable } from './validators/nullable.js'
@@ -40,13 +40,16 @@ export class Movement extends Model {
         mtsStarted: dateValidator,
         mtsUpdated: dateValidator,
         status: stringValidator,
-        amount: amountValidator,
-        fees: numberValidator,
-        destinationAddress: stringValidator,
+        // The doc types AMOUNT and FEES as String and quotes them in its examples
+        amount: numericValidator,
+        fees: numericValidator,
+        // A wire transfer has no address and no transaction hash (the
+        // movement-info example sends null for both).
+        destinationAddress: nullable(stringValidator),
         // PAYMENT_ID is "if relevant": a memo/tag currency sends a string,
         // every other movement sends null.
         paymentId: nullable(stringValidator),
-        transactionId: stringValidator,
+        transactionId: nullable(stringValidator),
         // WITHDRAW_TRANSACTION_NOTE is optional: the doc's examples send null.
         note: nullable(stringValidator)
       }
