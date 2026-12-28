@@ -54,7 +54,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.0
-      - uses: CloudIngenium/ci-actions/setup-node-pnpm@5c9518a1b4dde6032f6ce6c9816d925fed869a81
+      - uses: CloudIngenium/ci-actions/setup-node-pnpm@09270bab674614915a3a78aed56b93052ebef6bb
         with:
           node-version: 26
       - run: pnpm install --frozen-lockfile
