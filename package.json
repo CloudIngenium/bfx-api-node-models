@@ -61,13 +61,13 @@
   },
   "devDependencies": {
     "@cloudingenium/oxlint-config": "^1.5.2",
-    "@types/node": "^26.6.11",
-    "oxlint": "^1.95.0",
+    "@types/node": "^26.6.12",
+    "oxlint": "^1.100.0",
     "oxlint-tsgolint": "^7.0.2009",
-    "typescript": "~7.0.2"
+    "typescript": "~7.1.2"
   },
   "publishConfig": {
     "@cloudingenium:registry": "https://npm.pkg.github.com"
   },
-  "packageManager": "pnpm@12.23.0"
+  "packageManager": "pnpm@12.31.0"
 }
